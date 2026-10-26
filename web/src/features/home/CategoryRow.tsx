@@ -1,0 +1,21 @@
+import Link from "next/link";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
+import { HOME_CATEGORIES, tagLabel } from "@/lib/categories";
+import { TagIcon } from "@/components/ui/TagIcon";
+
+const TINT: Record<string, string> = { nature: "#DDF3E2", coffee: "#FBE9D9", trekking: "#FDE2E0", waterfalls: "#DCEEFB", temples: "#FBEBD0", viewpoints: "#E9E1F7" };
+
+/** Each circle filters /places by the same interest tag the trip planner uses. */
+export function CategoryRow() {
+  return (
+    <Box component="nav" aria-label="Browse places by interest" sx={{ display: "flex", gap: { xs: 2, md: 4 }, justifyContent: "center", flexWrap: "wrap", py: 3 }}>
+      {HOME_CATEGORIES.map((c) => (
+        <Box key={c} component={Link} href={`/places?tag=${c}`} sx={{ textAlign: "center", textDecoration: "none", color: "text.primary", width: 96 }}>
+          <Box sx={{ width: 60, height: 60, mx: "auto", mb: 0.75, borderRadius: "50%", display: "grid", placeItems: "center", bgcolor: TINT[c], color: "primary.dark", "& svg": { fontSize: 28 } }}><TagIcon tag={c} fontSize="medium" /></Box>
+          <Typography variant="caption" sx={{ fontWeight: 500 }}>{tagLabel(c)}</Typography>
+        </Box>
+      ))}
+    </Box>
+  );
+}

@@ -1,0 +1,526 @@
+// Phase 1 schema: identity/access + destination content foundation.
+// Marketplace, trips, enquiries, trust and monetization models arrive in later phases.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  TRAVELER
+  PROVIDER
+  ADMIN
+}
+
+enum PublicationStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model User {
+  id            String   @id @default(uuid()) @db.Uuid
+  email         String   @unique // stored lowercased by the service layer
+  passwordHash  String
+  name          String
+  phone         String?
+  emailVerifiedAt DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  roles               UserRole[]
+  verificationTokens  VerificationToken[]
+  passwordResetTokens PasswordResetToken[]
+  refreshTokens       RefreshToken[]
+  auditLogs           AuditLog[]
+  business            Business?
+  enquiries           Enquiry[]
+  notifications       Notification[]
+  trips               Trip[]
+  favorites           Favorite[]
+}
+
+model UserRole {
+  userId String @db.Uuid
+  role   Role
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, role])
+}
+
+model VerificationToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  tokenHash  String    @unique // only a hash is stored, never the raw token
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  tokenHash  String    @unique
+  familyId   String    @db.Uuid // supports rotation + reuse detection
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model Destination {
+  id          String   @id @default(uuid()) @db.Uuid
+  slug        String   @unique
+  name        String
+  state       String
+  country     String   @default("India")
+  summary     String?
+  // Spelling variants (e.g. "Chikmagalur" / "Chikkamagaluru") resolve to ONE record.
+  aliases     DestinationAlias[]
+  attractions Attraction[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model DestinationAlias {
+  id            String      @id @default(uuid()) @db.Uuid
+  destinationId String      @db.Uuid
+  alias         String
+  destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+
+  @@unique([destinationId, alias])
+  @@index([alias])
+}
+
+model Attraction {
+  id              String            @id @default(uuid()) @db.Uuid
+  destinationId   String            @db.Uuid
+  slug            String            @unique
+  name            String
+  overview        String?
+  latitude        Decimal?          @db.Decimal(9, 6)
+  longitude       Decimal?          @db.Decimal(9, 6)
+  // Time-sensitive facts must carry provenance (see spec: source + last-verified).
+  area            String?
+  featured        Boolean           @default(false) // admin-curated; shown in the homepage hero
+  imageUrl        String? // licensed/permitted image URL (object storage later)
+  imageAlt        String?
+  // Planner inputs. Left empty unless sourced; the planner never guesses them.
+  visitMinutes    Int?
+  tags            String[]
+  accessNote      String? // shown to travelers: permits, restrictions, weather dependence (only if verified)
+  excludeFromPlanner Boolean @default(false) // known restriction: never auto-schedule
+  sourceNote      String?
+  lastVerifiedAt  DateTime?
+  status          PublicationStatus @default(DRAFT)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  destination     Destination       @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  stops           ItineraryStop[]
+  favorites       Favorite[]
+
+  @@index([destinationId, status])
+}
+
+model ListingCategory {
+  id        String    @id @default(uuid()) @db.Uuid
+  slug      String    @unique
+  name      String
+  sortOrder Int       @default(0)
+  listings  Listing[]
+}
+
+model SiteSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model EditorialAuthor {
+  id     String        @id @default(uuid()) @db.Uuid
+  name   String
+  bio    String?
+  guides TravelGuide[]
+}
+
+model TravelGuide {
+  id             String            @id @default(uuid()) @db.Uuid
+  slug           String            @unique
+  title          String
+  summary        String
+  body           String // plain text/markdown; rendered safely by the web app
+  heroImageUrl   String?
+  heroImageAlt   String?
+  authorId       String            @db.Uuid
+  seoTitle       String?
+  seoDescription String?
+  status         PublicationStatus @default(DRAFT)
+  publishedAt    DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  author         EditorialAuthor   @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([status, publishedAt])
+}
+
+enum ContentKind {
+  PLACE
+  GUIDE
+}
+
+/// Old slug -> new slug, so renamed pages keep their search rankings (301).
+model SlugRedirect {
+  id      String      @id @default(uuid()) @db.Uuid
+  kind    ContentKind
+  oldSlug String
+  newSlug String
+
+  @@unique([kind, oldSlug])
+}
+
+/// Append-only record of important administrative actions.
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  action     String // e.g. "place.update"
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  NEEDS_CHANGES
+  SUSPENDED
+  ARCHIVED
+}
+
+enum PriceBasis {
+  PER_NIGHT
+  PER_DAY
+  PER_KM
+  PER_PERSON
+  PER_TRIP
+}
+
+/// One business per provider account for now. NEEDS_CONFIRMATION: team members (ProviderMembership) later.
+model Business {
+  id            String    @id @default(uuid()) @db.Uuid
+  ownerId       String    @unique @db.Uuid
+  slug          String    @unique
+  name          String
+  description   String?
+  phone         String?
+  whatsappPhone String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  owner         User      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  listings      Listing[]
+}
+
+model Listing {
+  id               String        @id @default(uuid()) @db.Uuid
+  businessId       String        @db.Uuid
+  categoryId       String        @db.Uuid
+  slug             String        @unique
+  name             String
+  subtype          String?
+  shortDescription String?
+  description      String?
+  address          String?
+  area             String?
+  imageUrl         String? // licensed/permitted image URL (object storage upload comes later)
+  imageAlt         String?
+  latitude         Decimal?      @db.Decimal(9, 6)
+  longitude        Decimal?      @db.Decimal(9, 6)
+  contactPhone     String?
+  whatsappPhone    String?
+  // Indicative only; never a quote or confirmed price.
+  priceFrom        Decimal?      @db.Decimal(10, 2)
+  priceBasis       PriceBasis?
+  currency         String        @default("INR")
+  capacity         Int?
+  status           ListingStatus @default(DRAFT)
+  pausedAt         DateTime? // provider-controlled; a paused listing is hidden but stays APPROVED
+  // Set only by an admin. Approval alone does NOT make a listing "verified".
+  verifiedAt       DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  business         Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  category         ListingCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  moderationEvents ListingModerationEvent[]
+  enquiries        Enquiry[]
+  events           ListingEvent[]
+  stops            ItineraryStop[]
+  favorites        Favorite[]
+
+  @@index([status, pausedAt])
+  @@index([categoryId, status])
+  @@index([businessId])
+}
+
+model ListingModerationEvent {
+  id         String         @id @default(uuid()) @db.Uuid
+  listingId  String         @db.Uuid
+  actorId    String?        @db.Uuid
+  fromStatus ListingStatus?
+  toStatus   ListingStatus
+  note       String?
+  createdAt  DateTime       @default(now())
+  listing    Listing        @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, createdAt])
+}
+
+enum EnquiryStatus {
+  NEW
+  ASSIGNED
+  CONTACTED
+  QUOTE_SENT
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  COMPLETED
+}
+
+enum ActorType {
+  TRAVELER
+  PROVIDER
+  ADMIN
+  SYSTEM
+}
+
+enum ListingEventType {
+  VIEW
+  WHATSAPP_CLICK
+  CALL_CLICK
+}
+
+/// A traveler's request to one provider. Not a booking: a request, a quote, an acceptance and a
+/// completed service are separate states. Anonymous travelers get a private link; only its hash is stored.
+model Enquiry {
+  id              String        @id @default(uuid()) @db.Uuid
+  reference       String        @unique
+  listingId       String        @db.Uuid
+  travelerId      String?       @db.Uuid
+  tripId          String?       @db.Uuid
+  travelerName    String
+  travelerEmail   String?
+  travelerPhone   String?
+  startDate       DateTime?     @db.Date
+  endDate         DateTime?     @db.Date
+  travelerCount   Int           @default(1)
+  budget          Decimal?      @db.Decimal(10, 2)
+  message         String
+  status          EnquiryStatus @default(NEW)
+  accessTokenHash String
+  dedupeKey       String
+  consentAt       DateTime
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  listing         Listing       @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  traveler        User?         @relation(fields: [travelerId], references: [id], onDelete: SetNull)
+  trip            Trip?         @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  messages        EnquiryMessage[]
+  quotes          Quote[]
+  history         EnquiryStatusHistory[]
+
+  @@index([listingId, status])
+  @@index([travelerId])
+  @@index([tripId])
+  @@index([dedupeKey, createdAt])
+}
+
+model EnquiryMessage {
+  id           String    @id @default(uuid()) @db.Uuid
+  enquiryId    String    @db.Uuid
+  authorType   ActorType
+  authorUserId String?   @db.Uuid
+  body         String
+  createdAt    DateTime  @default(now())
+  enquiry      Enquiry   @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+
+  @@index([enquiryId, createdAt])
+}
+
+model Quote {
+  id         String      @id @default(uuid()) @db.Uuid
+  enquiryId  String      @db.Uuid
+  amount     Decimal     @db.Decimal(10, 2)
+  currency   String      @default("INR")
+  basis      PriceBasis?
+  note       String?
+  validUntil DateTime?
+  createdAt  DateTime    @default(now())
+  enquiry    Enquiry     @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+
+  @@index([enquiryId, createdAt])
+}
+
+model EnquiryStatusHistory {
+  id          String         @id @default(uuid()) @db.Uuid
+  enquiryId   String         @db.Uuid
+  fromStatus  EnquiryStatus?
+  toStatus    EnquiryStatus
+  actorType   ActorType
+  actorUserId String?        @db.Uuid
+  note        String?
+  createdAt   DateTime       @default(now())
+  enquiry     Enquiry        @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+
+  @@index([enquiryId, createdAt])
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  kind      String
+  title     String
+  body      String
+  enquiryId String?   @db.Uuid
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}
+
+/// Anonymous interaction counts (no IPs, no personal data).
+model ListingEvent {
+  id        String           @id @default(uuid()) @db.Uuid
+  listingId String           @db.Uuid
+  type      ListingEventType
+  createdAt DateTime         @default(now())
+  listing   Listing          @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, type, createdAt])
+}
+
+enum StopKind {
+  PLACE
+  STAY
+  TRANSPORT
+  ACTIVITY
+}
+
+enum TravelStyle {
+  BUDGET
+  COMFORTABLE
+  PREMIUM
+}
+
+enum Pace {
+  RELAXED
+  BALANCED
+  PACKED
+}
+
+model Trip {
+  id                  String      @id @default(uuid()) @db.Uuid
+  userId              String      @db.Uuid
+  title               String
+  startDate           DateTime?   @db.Date
+  days                Int
+  adults              Int         @default(2)
+  children            Int         @default(0)
+  startLocation       String?
+  budget              Decimal?    @db.Decimal(12, 2)
+  travelStyle         TravelStyle @default(COMFORTABLE)
+  pace                Pace        @default(BALANCED)
+  interests           String[]
+  accommodationType   String?
+  transportPreference String?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+  user                User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itinerary           ItineraryDay[]
+  shares              TripShare[]
+  enquiries           Enquiry[]
+
+  @@index([userId, updatedAt])
+}
+
+model ItineraryDay {
+  id        String          @id @default(uuid()) @db.Uuid
+  tripId    String          @db.Uuid
+  dayNumber Int
+  trip      Trip            @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  stops     ItineraryStop[]
+
+  @@unique([tripId, dayNumber])
+}
+
+/// A place, stay, vehicle or activity on a day. Content (names, prices) is always read live from the
+/// referenced record, so a saved trip never shows stale or unpublished details.
+model ItineraryStop {
+  id           String      @id @default(uuid()) @db.Uuid
+  dayId        String      @db.Uuid
+  position     Int
+  kind         StopKind
+  attractionId String?     @db.Uuid
+  listingId    String?     @db.Uuid
+  note         String?
+  day          ItineraryDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  attraction   Attraction? @relation(fields: [attractionId], references: [id], onDelete: SetNull)
+  listing      Listing?    @relation(fields: [listingId], references: [id], onDelete: SetNull)
+
+  @@index([dayId, position])
+}
+
+/// Read-only share link. Only a hash of the token is stored; it can expire and be revoked.
+model TripShare {
+  id        String    @id @default(uuid()) @db.Uuid
+  tripId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  trip      Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
+}
+
+model Favorite {
+  id           String      @id @default(uuid()) @db.Uuid
+  userId       String      @db.Uuid
+  attractionId String?     @db.Uuid
+  listingId    String?     @db.Uuid
+  createdAt    DateTime    @default(now())
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attraction   Attraction? @relation(fields: [attractionId], references: [id], onDelete: Cascade)
+  listing      Listing?    @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, attractionId])
+  @@unique([userId, listingId])
+  @@index([userId, createdAt])
+}
