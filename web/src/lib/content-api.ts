@@ -18,6 +18,7 @@ export interface Place {
   featured: boolean;
   imageUrl: string | null;
   imageAlt: string | null;
+  gallery?: string[];
   visitMinutes: number | null;
   tags: string[];
   accessNote: string | null;
@@ -42,9 +43,12 @@ export interface Guide {
   seoDescription?: string | null;
 }
 
-/** Server-side fetch. Revalidates every 5 minutes; 404 maps to Next's not-found page. */
+/** No caching in development, so admin changes show at once. */
+const REVALIDATE = process.env.NODE_ENV === "development" ? 0 : 300;
+
+/** Server-side fetch. Revalidates every 5 minutes in production; 404 maps to Next's not-found page. */
 export async function fetchContent<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, { next: { revalidate: 300 } });
+  const res = await fetch(`${BASE}${path}`, { next: { revalidate: REVALIDATE } });
   if (res.status === 404) notFound();
   if (!res.ok) throw new Error(`API ${res.status} for ${path}`);
   return res.json() as Promise<T>;
@@ -53,7 +57,7 @@ export async function fetchContent<T>(path: string): Promise<T> {
 /** For sitemap and similar: returns null instead of throwing when the API is unreachable. */
 export async function tryFetchContent<T>(path: string): Promise<T | null> {
   try {
-    const res = await fetch(`${BASE}${path}`, { next: { revalidate: 300 } });
+    const res = await fetch(`${BASE}${path}`, { next: { revalidate: REVALIDATE } });
     return res.ok ? ((await res.json()) as T) : null;
   } catch {
     return null;

@@ -12,6 +12,8 @@ import Schedule from "@mui/icons-material/Schedule";
 import { ListingCard } from "@/components/ListingCard";
 import { Crumbs } from "@/components/ui/Crumbs";
 import { NearbyPlaces, type NearbyPlace } from "@/components/ui/NearbyPlaces";
+import { ImageCarousel } from "@/components/ui/ImageCarousel";
+import { placeImages } from "@/lib/place-images";
 import { PageHero } from "@/components/ui/PageHero";
 import { PromoCard } from "@/components/ui/SidePanels";
 import { TagIcon } from "@/components/ui/TagIcon";
@@ -63,6 +65,11 @@ export default async function PlacePage({ params }: Props) {
       </PageHero>
 
       <Container maxWidth="lg" sx={{ py: 4 }}>
+        {placeImages(place).length > 1 && (
+          <Box sx={{ mb: 4, borderRadius: 4, overflow: "hidden" }}>
+            <ImageCarousel images={placeImages(place)} alt={place.imageAlt ?? place.name} height={{ xs: 240, md: 460 }} dots />
+          </Box>
+        )}
         {(place.visitMinutes || place.area) && (
           <Box sx={{ display: "flex", gap: 4, flexWrap: "wrap", p: 2.5, mb: 4, bgcolor: "background.paper", borderRadius: 4, boxShadow: "0 2px 14px rgba(28,40,34,0.08)" }}>
             {place.visitMinutes && <Fact icon={<Schedule />} label="Visit duration" value={formatVisit(place.visitMinutes)} />}

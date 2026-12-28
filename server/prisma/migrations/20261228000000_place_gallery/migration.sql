@@ -1,0 +1,1 @@
+ALTER TABLE "Attraction" ADD COLUMN "gallery" TEXT[] DEFAULT ARRAY[]::TEXT[];

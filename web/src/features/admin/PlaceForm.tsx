@@ -1,5 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
+import { placeImages } from "@/lib/place-images";
+import { ImageUpload } from "./ImageUpload";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Alert from "@mui/material/Alert";
@@ -23,6 +25,7 @@ interface PlaceRecord {
   area: string | null;
   featured: boolean;
   imageUrl: string | null;
+  gallery?: string[];
   imageAlt: string | null;
   visitMinutes: number | null;
   tags: string[];
@@ -35,7 +38,7 @@ interface PlaceRecord {
   status: PlaceFormValues["status"];
 }
 
-const EMPTY: PlaceFormValues = { destinationId: "", slug: "", name: "", overview: "", area: "", featured: false, imageUrl: "", imageAlt: "", visitMinutes: "", tags: [], accessNote: "", excludeFromPlanner: false, latitude: "", longitude: "", sourceNote: "", lastVerifiedAt: "", status: "DRAFT" };
+const EMPTY: PlaceFormValues = { destinationId: "", slug: "", name: "", overview: "", area: "", featured: false, imageUrl: "", gallery: [], imageAlt: "", visitMinutes: "", tags: [], accessNote: "", excludeFromPlanner: false, latitude: "", longitude: "", sourceNote: "", lastVerifiedAt: "", status: "DRAFT" };
 
 const toValues = (p: PlaceRecord): PlaceFormValues => ({
   destinationId: p.destinationId,
@@ -45,6 +48,7 @@ const toValues = (p: PlaceRecord): PlaceFormValues => ({
   area: p.area ?? "",
   featured: p.featured,
   imageUrl: p.imageUrl ?? "",
+  gallery: p.gallery ?? [],
   imageAlt: p.imageAlt ?? "",
   visitMinutes: p.visitMinutes === null ? "" : String(p.visitMinutes),
   tags: p.tags as PlaceFormValues["tags"],
@@ -68,7 +72,7 @@ function PlaceFormBody({ id, initial }: { id?: string; initial: PlaceFormValues 
   const router = useRouter();
   const destinations = useLookup<{ id: string; name: string }>("destinations");
   const save = useSave("places", id);
-  const { register, control, handleSubmit, formState: { errors } } = useForm<PlaceFormValues>({ resolver: zodResolver(placeFormSchema), defaultValues: initial });
+  const { register, control, handleSubmit, setValue, getValues, watch, formState: { errors } } = useForm<PlaceFormValues>({ resolver: zodResolver(placeFormSchema), defaultValues: initial });
   const field = (name: keyof PlaceFormValues) => ({ ...register(name), error: !!errors[name], helperText: errors[name]?.message });
 
   return (
@@ -83,8 +87,13 @@ function PlaceFormBody({ id, initial }: { id?: string; initial: PlaceFormValues 
       <TextField label="Name" {...field("name")} />
       <TextField label="Slug" {...field("slug")} helperText={errors.slug?.message ?? "Changing a published slug creates a redirect from the old URL"} />
       <TextField label="Area" {...field("area")} />
-      <TextField label="Image URL (https)" {...field("imageUrl")} helperText={errors.imageUrl?.message ?? "Use only licensed or permitted photos"} />
-      <TextField label="Image alt text" {...field("imageAlt")} />
+      <ImageUpload folder={watch("slug")} images={placeImages({ imageUrl: watch("imageUrl"), gallery: watch("gallery") })} onChange={(list) => {
+        setValue("imageUrl", list[0] ?? "", { shouldValidate: true, shouldDirty: true });
+        setValue("gallery", list.slice(1), { shouldDirty: true });
+        if (list.length && !getValues("imageAlt")) setValue("imageAlt", getValues("name"));
+      }} />
+      <TextField label="Image URL or /images/ path" slotProps={{ inputLabel: { shrink: true } }} {...field("imageUrl")} helperText={errors.imageUrl?.message ?? "Use only licensed or permitted photos"} />
+      <TextField label="Image alt text" slotProps={{ inputLabel: { shrink: true } }} {...field("imageAlt")} />
       <Controller name="featured" control={control} render={({ field: f }) => (
         <FormControlLabel control={<Checkbox checked={f.value} onChange={(e) => f.onChange(e.target.checked)} />} label="Feature on the home page (“Must Visit”)" />
       )} />

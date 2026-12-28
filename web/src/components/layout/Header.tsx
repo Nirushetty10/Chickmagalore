@@ -43,7 +43,7 @@ export function Header() {
 
   return (
     <AppBar position="sticky" color="inherit" elevation={0} sx={{ bgcolor: "rgba(251,248,241,0.92)", backdropFilter: "blur(10px)", borderBottom: 1, borderColor: "divider" }}>
-      <Toolbar sx={{ gap: 1.5, minHeight: { xs: 60, md: 68 } }}>
+      <Toolbar sx={{ gap: 1.5, minHeight: { xs: 56, md: 56 }, px: { lg: "8.5%" } }}>
         <Logo />
         <Box component="nav" aria-label="Primary" sx={{ display: { xs: "none", lg: "flex" }, gap: 0.5, mx: "auto" }}>
           {NAV_ITEMS.map((item) => {
@@ -59,7 +59,7 @@ export function Header() {
         <Box sx={{ flex: 1, display: { lg: "none" } }} />
         <IconButton component={Link} href="/explore" aria-label="Search" size="small"><SearchIcon /></IconButton>
         <IconButton component={Link} href={user ? "/my-favorites" : "/login?next=/my-favorites"} aria-label="Favorites" size="small"><FavoriteBorder /></IconButton>
-        {isLoading ?? (user ? (
+        {isLoading ? null : (user ? (
           <>
             <IconButton aria-label="Account menu" aria-haspopup="menu" size="small" onClick={(e) => setAnchor(e.currentTarget)} sx={{ bgcolor: "primary.dark", color: "#fff", "&:hover": { bgcolor: "primary.main" } }}><PersonIcon fontSize="small" /></IconButton>
             <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>

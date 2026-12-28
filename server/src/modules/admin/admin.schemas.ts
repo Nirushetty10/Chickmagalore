@@ -13,6 +13,9 @@ const isoDate = z.string().datetime({ offset: true });
 /** Controlled vocabulary shared with the trip planner. */
 export const INTERESTS = ["nature", "waterfalls", "viewpoints", "coffee", "trekking", "relaxation", "photography", "family", "adventure", "temples"] as const;
 
+/** An https URL, or a file under web/public/images. */
+const imagePath = z.string().max(500).refine((v) => /^\/images\/[\w\-/]+\.(jpe?g|png|webp)$/i.test(v) || (v.startsWith("https://") && z.string().url().safeParse(v).success), "Use an https:// URL or an /images/ path");
+
 export const placeBase = z
   .object({
     destinationId: z.string().uuid(),
@@ -21,7 +24,8 @@ export const placeBase = z
     overview: z.string().trim().max(5000).nullable().default(null),
     area: z.string().trim().max(120).nullable().default(null),
     featured: z.boolean().default(false),
-    imageUrl: z.string().url().max(500).refine((v) => v.startsWith("https://"), "Use an https:// image URL").nullable().default(null),
+    imageUrl: imagePath.nullable().default(null),
+    gallery: z.array(imagePath).max(9).default([]),
     imageAlt: z.string().trim().max(200).nullable().default(null),
     visitMinutes: z.number().int().min(15).max(720).nullable().default(null),
     tags: z.array(z.enum(INTERESTS)).max(INTERESTS.length).default([]),

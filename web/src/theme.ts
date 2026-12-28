@@ -1,8 +1,7 @@
 "use client";
 import { createTheme } from "@mui/material/styles";
 
-/** Serif headings (Playfair Display when installed, else Georgia). NEEDS_CONFIRMATION: self-host Playfair via next/font for the exact look. */
-export const SERIF = '"Playfair Display", Georgia, "Times New Roman", serif';
+export const SERIF = 'var(--font-serif), Georgia, serif';
 
 export const theme = createTheme({
   cssVariables: true,
@@ -14,18 +13,19 @@ export const theme = createTheme({
     divider: "#E6E1D4",
     success: { main: "#2E7D4F" },
   },
-  shape: { borderRadius: 14 },
+  shape: { borderRadius: 4 },
   typography: {
-    fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-    h1: { fontFamily: SERIF, fontWeight: 700, letterSpacing: "-0.02em" },
-    h2: { fontFamily: SERIF, fontWeight: 700, letterSpacing: "-0.015em" },
-    h3: { fontFamily: SERIF, fontWeight: 700, letterSpacing: "-0.01em" },
-    h4: { fontFamily: SERIF, fontWeight: 700 },
-    h5: { fontFamily: SERIF, fontWeight: 700 },
-    h6: { fontFamily: SERIF, fontWeight: 700 },
+    fontFamily: 'var(--font-sans), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    h1: { fontFamily: SERIF, fontWeight: 400, letterSpacing: "-0.02em" },
+    h2: { fontFamily: SERIF, fontWeight: 400, letterSpacing: "-0.015em" },
+    h3: { fontFamily: SERIF, fontWeight: 400, letterSpacing: "-0.01em" },
+    h4: { fontFamily: SERIF, fontWeight: 400 },
+    h5: { fontFamily: SERIF, fontWeight: 400 },
+    h6: { fontFamily: SERIF, fontWeight: 400 },
     button: { textTransform: "none", fontWeight: 600 },
   },
   components: {
+    MuiOutlinedInput: { styleOverrides: { root: { borderRadius: 8 } } },
     MuiButton: { defaultProps: { disableElevation: true }, styleOverrides: { root: { borderRadius: 10 } } },
     MuiCard: { styleOverrides: { root: { boxShadow: "0 2px 14px rgba(28,40,34,0.08)", overflow: "hidden", borderRadius: 16 } } },
     MuiChip: { styleOverrides: { root: { fontWeight: 500 } } },

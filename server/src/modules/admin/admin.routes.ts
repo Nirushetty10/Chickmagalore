@@ -10,6 +10,7 @@ import * as guides from "./guides.admin.service.js";
 import * as moderation from "../listings/moderation.service.js";
 import { adminListingQuery, moderationBody, verificationBody } from "../listings/listing.schemas.js";
 import { parse } from "../../utils/parse.js";
+import { uploadsRouter } from "./uploads.js";
 
 const id = (req: Request) => parse(idParam, req.params.id);
 const actor = (req: Request) => req.user!.id;
@@ -18,6 +19,7 @@ const actor = (req: Request) => req.user!.id;
 export function createAdminRouter() {
   const r = Router();
   r.use(requireRole("ADMIN"));
+  r.use(uploadsRouter);
 
   r.get("/destinations", asyncHandler(async (_req, res) => {
     res.json({ items: await prisma.destination.findMany({ select: { id: true, slug: true, name: true }, orderBy: { name: "asc" } }) });

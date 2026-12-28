@@ -127,6 +127,8 @@ model Attraction {
   featured        Boolean           @default(false) // admin-curated; shown in the homepage hero
   imageUrl        String? // licensed/permitted image URL (object storage later)
   imageAlt        String?
+  /// Extra photos shown after imageUrl (the cover).
+  gallery         String[] @default([])
   // Planner inputs. Left empty unless sourced; the planner never guesses them.
   visitMinutes    Int?
   tags            String[]

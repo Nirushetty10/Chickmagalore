@@ -6,12 +6,18 @@ import Chip from "@mui/material/Chip";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { EmptyState } from "@/components/EmptyState";
-import { PlaceCard } from "@/components/PlaceCard";
-import { GetSearchBar } from "@/components/ui/GetSearchBar";
-import { CardGrid, IndexLayout } from "@/components/ui/IndexLayout";
-import { PromoCard } from "@/components/ui/SidePanels";
+import { PageHero } from "@/components/ui/PageHero";
 import { TagIcon } from "@/components/ui/TagIcon";
-import { fetchContent, type Paginated, type Place } from "@/lib/content-api";
+import { HeroPoints, PromoCard, WhyCard } from "@/components/ui/SidePanels";
+import Alert from "@mui/material/Alert";
+import Container from "@mui/material/Container";
+import TextField from "@mui/material/TextField";
+import Landscape from "@mui/icons-material/Landscape";
+import LocalCafe from "@mui/icons-material/LocalCafe";
+import TempleHindu from "@mui/icons-material/TempleHindu";
+import Search from "@mui/icons-material/Search";
+import { MapPanel, PlaceListCard } from "@/features/home/Destinations";
+import { tryFetchContent, type Paginated, type Place } from "@/lib/content-api";
 import { HOME_CATEGORIES, tagLabel } from "@/lib/categories";
 
 export const dynamic = "force-dynamic";
@@ -30,35 +36,70 @@ export default async function PlacesPage({ searchParams }: { searchParams: Promi
   const q = (sp.q ?? "").slice(0, 100);
   const tag = (HOME_CATEGORIES as readonly string[]).includes(sp.tag ?? "") ? sp.tag : undefined;
   const qs = new URLSearchParams({ page: String(page), pageSize: "12", ...(q ? { q } : {}), ...(tag ? { tag } : {}) });
-  const data = await fetchContent<Paginated<Place>>(`/places?${qs}`);
+  // An API failure shows a notice instead of crashing the page. The cause is in the API server log.
+  const res = await tryFetchContent<Paginated<Place>>(`/places?${qs}`);
+  const data: Paginated<Place> = res ?? { items: [], page: 1, pageSize: 12, total: 0, totalPages: 1 };
   const href = (p: number) => `/places?${new URLSearchParams({ page: String(p), ...(q ? { q } : {}), ...(tag ? { tag } : {}) })}`;
   const tagHref = (t?: string) => `/places?${new URLSearchParams({ ...(q ? { q } : {}), ...(t ? { tag: t } : {}) })}`;
 
+  const items = data.items;
+  const total = data.total;
+
   return (
-    <IndexLayout
-      hero={{ eyebrow: "Places", title: "Places to Visit", accent: "in Chikmagalur", subtitle: "Hills, waterfalls, lakes, temples and viewpoints in and around Chikmagalur.", size: "md" }}
-      search={<GetSearchBar action="/places" q={q} label="Search places" placeholder="e.g. waterfall, hill, lake" hidden={{ tag }} />}
-      filters={
-        <Stack direction="row" gap={1} flexWrap="wrap" component="nav" aria-label="Filter by interest">
-          <Chip component={Link} href={tagHref()} clickable label="All" color={tag ? "default" : "primary"} />
-          {HOME_CATEGORIES.map((t) => <Chip key={t} component={Link} href={tagHref(t)} clickable icon={<TagIcon tag={t} />} label={tagLabel(t)} color={tag === t ? "primary" : "default"} aria-current={tag === t ? "true" : undefined} />)}
-        </Stack>
-      }
-      heading={<Typography color="text.secondary" sx={{ mb: 2 }} aria-live="polite">{data.total} {data.total === 1 ? "place" : "places"}{q ? ` for “${q}”` : ""}{tag ? ` · ${tagLabel(tag)}` : ""}</Typography>}
-      sidebar={<PromoCard text="Add places to a free itinerary with stays, transport and experiences." />}
-    >
-      {data.items.length === 0 ? (
-        <EmptyState title={q || tag ? "No matches" : "No places published yet"} hint={q || tag ? "Try a different search or clear the filter." : "Attractions appear here once they have been added and reviewed."} />
-      ) : (
-        <CardGrid>{data.items.map((p) => <PlaceCard key={p.slug} place={p} />)}</CardGrid>
-      )}
-      {data.totalPages > 1 && (
-        <Box sx={{ display: "flex", gap: 2, justifyContent: "center", alignItems: "center", mt: 4 }} component="nav" aria-label="Pagination">
-          <Button component={Link} href={href(page - 1)} disabled={page <= 1}>Previous</Button>
-          <Typography variant="body2">Page {data.page} of {data.totalPages}</Typography>
-          <Button component={Link} href={href(page + 1)} disabled={page >= data.totalPages}>Next</Button>
+    <>
+      <PageHero size="lg" overlap image={process.env.NEXT_PUBLIC_HERO_IMAGE_URL ?? "/design/hero.jpg"} title="Places in" accent="Chikmagalur"
+        subtitle="Hills, waterfalls, lakes, temples and viewpoints amidst coffee estates and misty slopes."
+        aside={<HeroPoints items={[
+          { icon: <Landscape />, title: "Nature", text: "Peaks and falls" },
+          { icon: <LocalCafe />, title: "Coffee", text: "Estate country" },
+          { icon: <TempleHindu />, title: "Heritage", text: "Temples and history" },
+        ]} />} />
+      <Container maxWidth={false} sx={{ px: { lg: "4.4%" }, mt: -8, position: "relative", zIndex: 1, mb: 6 }}>
+        <Box component="form" method="get" action="/places" role="search" aria-label="Search places" sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", md: "1.6fr 1fr auto" }, alignItems: "center", p: 2, bgcolor: "background.paper", borderRadius: 4, boxShadow: "0 10px 40px rgba(20,40,30,0.18)" }}>
+          <TextField key={`q-${q}`} name="q" size="small" label="Search" placeholder="e.g. waterfall, hill, lake" defaultValue={q} slotProps={{ inputLabel: { shrink: true } }} />
+          <TextField key={`t-${tag}`} select size="small" name="tag" label="Interest" defaultValue={tag ?? ""} slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}>
+            <option value="">All interests</option>
+            {HOME_CATEGORIES.map((t) => <option key={t} value={t}>{tagLabel(t)}</option>)}
+          </TextField>
+          <Button type="submit" variant="contained" size="large" startIcon={<Search />} sx={{ height: 40, px: 5 }}>Search Places</Button>
         </Box>
-      )}
-    </IndexLayout>
+
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2, my: 3 }}>
+          <Stack direction="row" gap={1} flexWrap="wrap" component="nav" aria-label="Filter by interest">
+            {[undefined, ...HOME_CATEGORIES].map((t) => <Chip key={t ?? "all"} component={Link} href={tagHref(t)} clickable variant={tag === t ? "filled" : "outlined"} color={tag === t ? "primary" : "default"} icon={t ? <TagIcon tag={t} /> : undefined} label={t ? tagLabel(t) : "All"} aria-current={tag === t ? "true" : undefined} />)}
+          </Stack>
+          <Typography variant="body2" color="text.secondary" aria-live="polite">{res ? `${total} ${total === 1 ? "place" : "places"} found` : ""}</Typography>
+        </Box>
+
+        <Box sx={{ display: "grid", gap: 2, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) 29%" } }}>
+          <Box>
+            {!res && <Alert severity="warning" sx={{ mb: 2 }}>We couldn’t load places right now. Please try again shortly.</Alert>}
+            {!res ? null : items.length === 0 ? (
+              <EmptyState title={q || tag ? "No matches" : "No places published yet"} hint={q || tag ? "Try a different search or clear the filter." : "Attractions appear here once they have been added and reviewed."} />
+            ) : (
+              <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" } }}>
+                {items.map((p) => <PlaceListCard key={p.slug} place={p} />)}
+              </Box>
+            )}
+            {data.totalPages > 1 && (
+              <Box sx={{ display: "flex", gap: 2, justifyContent: "center", alignItems: "center", mt: 4 }} component="nav" aria-label="Pagination">
+                <Button component={Link} href={href(page - 1)} disabled={page <= 1}>Previous</Button>
+                <Typography variant="body2">Page {data.page} of {data.totalPages}</Typography>
+                <Button component={Link} href={href(page + 1)} disabled={page >= data.totalPages}>Next</Button>
+              </Box>
+            )}
+          </Box>
+          <Stack gap={2}>
+            <MapPanel places={items} flush />
+            <WhyCard title="Before you go" items={[
+              { title: "Check access", text: "Road and entry rules can change with the season." },
+              { title: "Start early", text: "Hill views are often clearer in the morning." },
+              { title: "Carry rain gear", text: "Monsoon months are wet and trails get slippery." },
+            ]} />
+            <PromoCard text="Combine places, stays and experiences into one itinerary." />
+          </Stack>
+        </Box>
+      </Container>
+    </>
   );
 }

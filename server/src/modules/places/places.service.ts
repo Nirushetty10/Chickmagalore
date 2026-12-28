@@ -14,6 +14,7 @@ const publicSelect = {
   featured: true,
   imageUrl: true,
   imageAlt: true,
+  gallery: true,
   visitMinutes: true,
   tags: true,
   accessNote: true,

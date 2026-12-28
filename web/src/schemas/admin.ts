@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const slug = z.string().min(2, "Enter a slug").max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Lowercase letters, numbers and single hyphens only");
 const status = z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]);
-export const INTERESTS = ["nature", "waterfalls", "viewpoints", "coffee", "trekking", "relaxation", "photography", "family", "adventure"] as const;
+export const INTERESTS = ["nature", "waterfalls", "viewpoints", "coffee", "trekking", "relaxation", "photography", "family", "adventure", "temples"] as const;
 
 export const placeFormSchema = z
   .object({
@@ -13,6 +13,7 @@ export const placeFormSchema = z
     area: z.string().max(120),
     featured: z.boolean(),
     imageUrl: z.string().trim(),
+    gallery: z.array(z.string()).max(9).optional(),
     imageAlt: z.string().max(200),
     visitMinutes: z.string(),
     tags: z.array(z.enum(INTERESTS)),
@@ -30,7 +31,7 @@ export const placeFormSchema = z
     if ((lat === "") !== (lng === "")) ctx.addIssue({ code: "custom", path: ["latitude"], message: "Enter both latitude and longitude, or neither" });
     if (lat !== "" && !(Number.isFinite(Number(lat)) && Math.abs(Number(lat)) <= 90)) ctx.addIssue({ code: "custom", path: ["latitude"], message: "Latitude must be between -90 and 90" });
     if (lng !== "" && !(Number.isFinite(Number(lng)) && Math.abs(Number(lng)) <= 180)) ctx.addIssue({ code: "custom", path: ["longitude"], message: "Longitude must be between -180 and 180" });
-    if (v.imageUrl && !/^https:\/\//.test(v.imageUrl)) ctx.addIssue({ code: "custom", path: ["imageUrl"], message: "Enter a full https:// image URL" });
+    if (v.imageUrl && !/^(https:\/\/|\/images\/[\w\-/]+\.(jpe?g|png|webp)$)/i.test(v.imageUrl)) ctx.addIssue({ code: "custom", path: ["imageUrl"], message: "Enter an https:// URL or an /images/ path" });
     if (v.imageUrl && v.imageAlt.trim() === "") ctx.addIssue({ code: "custom", path: ["imageAlt"], message: "Alt text is required with an image" });
     const vm = v.visitMinutes.trim();
     if (vm !== "" && !(/^\d+$/.test(vm) && Number(vm) >= 15 && Number(vm) <= 720)) ctx.addIssue({ code: "custom", path: ["visitMinutes"], message: "Enter minutes from 15 to 720" });
@@ -48,6 +49,7 @@ export const placePayload = (v: PlaceFormValues) => ({
   area: nn(v.area),
   featured: v.featured,
   imageUrl: nn(v.imageUrl),
+  ...(v.gallery && { gallery: v.gallery }),
   imageAlt: nn(v.imageAlt),
   visitMinutes: nn(v.visitMinutes) === null ? null : Number(v.visitMinutes),
   tags: v.tags,
