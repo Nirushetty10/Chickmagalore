@@ -1,4 +1,5 @@
 "use client";
+import { RoomsAndPrice } from "./RoomsAndPrice";
 import Link from "next/link";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
@@ -22,6 +23,7 @@ export const actionsFor = (l: Pick<MyListing, "status" | "pausedAt">) => ({
   submit: ["DRAFT", "NEEDS_CHANGES", "REJECTED"].includes(l.status),
   pause: l.status === "APPROVED" && !l.pausedAt,
   resume: l.status === "APPROVED" && !!l.pausedAt,
+  ...(l.status === "ARCHIVED" && { restore: true }),
   archive: l.status !== "SUSPENDED" && l.status !== "ARCHIVED",
 });
 
@@ -45,7 +47,7 @@ export function MyListings() {
       {listings.data?.length === 0 && <EmptyState title="No listings yet" hint="Create a listing, then submit it for review to make it public." />}
       {listings.data?.map((l) => {
         const a = actionsFor(l);
-        const run = (action: "submit" | "archive" | "pause" | "resume") => act.mutate({ id: l.id, action });
+        const run = (action: "submit" | "archive" | "pause" | "resume" | "restore") => act.mutate({ id: l.id, action });
         return (
           <Card key={l.id} variant="outlined">
             <CardContent>
@@ -55,12 +57,14 @@ export function MyListings() {
                 {l.verifiedAt && <Chip size="small" color="success" variant="outlined" label="Verified" />}
               </Stack>
               <Typography variant="body2" color="text.secondary">{l.category.name}</Typography>
+              {a.edit && <RoomsAndPrice id={l.id} price={l.priceFrom ?? null} rooms={l.roomsAvailable ?? null} />}
               <Stack direction="row" spacing={1} sx={{ mt: 1.5 }} flexWrap="wrap" useFlexGap>
                 {a.edit && <Button size="small" component={Link} href={`/provider/listings/${l.id}/edit`}>Edit</Button>}
                 {a.submit && <Button size="small" variant="contained" disabled={act.isPending} onClick={() => run("submit")}>Submit for review</Button>}
                 {a.pause && <Button size="small" disabled={act.isPending} onClick={() => run("pause")}>Pause</Button>}
                 {a.resume && <Button size="small" disabled={act.isPending} onClick={() => run("resume")}>Resume</Button>}
                 {l.status === "APPROVED" && !l.pausedAt && <Button size="small" component={Link} href={`/listings/${l.slug}`}>View public page</Button>}
+                {a.restore && <Button size="small" variant="contained" disabled={act.isPending} onClick={() => run("restore")}>Restore</Button>}
                 {a.archive && <Button size="small" color="error" disabled={act.isPending} onClick={() => run("archive")}>Archive</Button>}
               </Stack>
             </CardContent>

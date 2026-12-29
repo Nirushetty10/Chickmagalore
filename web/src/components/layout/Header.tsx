@@ -21,6 +21,7 @@ import PersonIcon from "@mui/icons-material/Person";
 import SearchIcon from "@mui/icons-material/Search";
 import { Logo } from "@/components/brand/Logo";
 import { useAuth } from "@/features/auth/useAuth";
+import { ProviderRedirect } from "./ProviderRedirect";
 import { NAV_ITEMS, isActive } from "./nav";
 
 const ACCOUNT_LINKS = [
@@ -39,12 +40,16 @@ export function Header() {
     ...(user?.roles.includes("PROVIDER") ? [{ label: "Provider dashboard", href: "/provider/listings" }] : []),
     ...(user?.roles.includes("ADMIN") ? [{ label: "Admin", href: "/admin/places" }] : []),
   ];
-  const menuLinks = user ? [...ACCOUNT_LINKS, ...extra] : [];
+  // A business account gets only its dashboard: no traveller menu, search or favorites.
+  const providerOnly = !!user?.roles.includes("PROVIDER") && !user.roles.includes("ADMIN");
+  const menuLinks = !user ? [] : providerOnly ? [{ label: "Dashboard", href: "/provider/listings" }] : [...ACCOUNT_LINKS, ...extra];
 
   return (
     <AppBar position="sticky" color="inherit" elevation={0} sx={{ bgcolor: "rgba(251,248,241,0.92)", backdropFilter: "blur(10px)", borderBottom: 1, borderColor: "divider" }}>
       <Toolbar sx={{ gap: 1.5, minHeight: { xs: 56, md: 56 }, px: { lg: "8.5%" } }}>
         <Logo />
+        {providerOnly && <ProviderRedirect verifiedAt={user?.emailVerifiedAt} />}
+        {providerOnly ? <Box sx={{ flex: 1 }} /> : (
         <Box component="nav" aria-label="Primary" sx={{ display: { xs: "none", lg: "flex" }, gap: 0.5, mx: "auto" }}>
           {NAV_ITEMS.map((item) => {
             const active = isActive(pathname, item.href);
@@ -56,9 +61,14 @@ export function Header() {
             );
           })}
         </Box>
+        )}
         <Box sx={{ flex: 1, display: { lg: "none" } }} />
+        {!providerOnly && (
+          <>
         <IconButton component={Link} href="/explore" aria-label="Search" size="small"><SearchIcon /></IconButton>
         <IconButton component={Link} href={user ? "/my-favorites" : "/login?next=/my-favorites"} aria-label="Favorites" size="small"><FavoriteBorder /></IconButton>
+          </>
+        )}
         {isLoading ? null : (user ? (
           <>
             <IconButton aria-label="Account menu" aria-haspopup="menu" size="small" onClick={(e) => setAnchor(e.currentTarget)} sx={{ bgcolor: "primary.dark", color: "#fff", "&:hover": { bgcolor: "primary.main" } }}><PersonIcon fontSize="small" /></IconButton>
@@ -71,8 +81,12 @@ export function Header() {
         ) : (
           <IconButton component={Link} href="/login" aria-label="Sign in" size="small" sx={{ bgcolor: "primary.dark", color: "#fff", "&:hover": { bgcolor: "primary.main" } }}><PersonIcon fontSize="small" /></IconButton>
         ))}
+        {!providerOnly && (
+          <>
         <Button component={Link} href="/plan-your-trip" variant="contained" size="small" endIcon={<ArrowForward />} sx={{ display: { xs: "none", sm: "inline-flex" }, ml: 0.5 }}>Plan Your Trip</Button>
         <IconButton aria-label="Open menu" edge="end" onClick={() => setDrawer(true)} sx={{ display: { lg: "none" } }}><MenuIcon /></IconButton>
+          </>
+        )}
       </Toolbar>
       <Drawer anchor="right" open={drawer} onClose={() => setDrawer(false)}>
         <List sx={{ width: 270 }} component="nav" aria-label="Main navigation">

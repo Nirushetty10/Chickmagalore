@@ -1,3 +1,5 @@
+import { StayCard } from "@/features/listings/StaysIndex";
+import { EmptyState } from "@/components/EmptyState";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Box from "@mui/material/Box";
@@ -13,7 +15,7 @@ import { CategoryRow } from "@/features/home/CategoryRow";
 import { FeaturedCard } from "@/features/home/FeaturedCard";
 import { SearchCard } from "@/features/home/SearchCard";
 import { ServiceTiles } from "@/features/home/ServiceTiles";
-import { tryFetchContent, type Paginated, type Place } from "@/lib/content-api";
+import { tryFetchContent, type Listing, type Paginated, type Place } from "@/lib/content-api";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +33,7 @@ export default async function HomePage() {
     tryFetchContent<Paginated<Place>>("/places?pageSize=4"),
   ]);
   const list = places?.items ?? [];
+  const stays = await tryFetchContent<Paginated<Listing>>("/listings?category=stays&pageSize=4");
   return (
     <>
       <PageHero
@@ -55,6 +58,22 @@ export default async function HomePage() {
         <Box sx={{ display: "grid", columnGap: 2, mt: { lg: -5 }, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 260px" } }}>
           <Destinations places={list} />
           <MapPanel places={list} />
+        </Box>
+
+        <Box component="section" aria-labelledby="stays-heading" sx={{ mt: 3 }}>
+          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 1, mb: 1.5 }}>
+            <Box>
+              <Typography variant="overline" color="primary">Where to stay</Typography>
+              <Typography id="stays-heading" variant="h4" component="h2" sx={{ fontSize: 28 }}>Popular Stays</Typography>
+              <Typography color="text.secondary">Homestays and resorts amidst coffee estates and misty hills</Typography>
+            </Box>
+            <Button component={Link} href="/stays" endIcon={<ArrowForward />}>View all stays</Button>
+          </Box>
+          {stays?.items.length ? (
+            <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(4, 1fr)" }, mr: { lg: "276px" } }}>
+              {stays.items.map((l) => <StayCard key={l.slug} stay={l} compact />)}
+            </Box>
+          ) : <EmptyState title="Stays are on their way" hint="Stays appear here once they are approved." />}
         </Box>
 
         <Box component="section" aria-labelledby="services-heading" sx={{ mt: 2, mb: 3 }}>

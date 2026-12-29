@@ -174,6 +174,8 @@ export async function resetPassword(token: string, newPassword: string) {
     const claimed = await tx.passwordResetToken.updateMany({ where: { id: row.id, consumedAt: null }, data: { consumedAt: new Date() } });
     if (claimed.count === 0) throw INVALID_LINK();
     await tx.user.update({ where: { id: row.userId }, data: { passwordHash } });
+    // Using an emailed link also proves the address is theirs.
+    await tx.user.updateMany({ where: { id: row.userId, emailVerifiedAt: null }, data: { emailVerifiedAt: new Date() } });
     await tx.refreshToken.updateMany({ where: { userId: row.userId, revokedAt: null }, data: { revokedAt: new Date() } });
     return row.userId;
   });

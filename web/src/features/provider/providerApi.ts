@@ -9,6 +9,8 @@ export interface MyListing {
   status: "DRAFT" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "NEEDS_CHANGES" | "SUSPENDED" | "ARCHIVED";
   pausedAt: string | null;
   verifiedAt: string | null;
+  priceFrom?: string | null;
+  roomsAvailable?: number | null;
   updatedAt: string;
   category: { slug: string; name: string };
 }
@@ -37,7 +39,7 @@ export const useCategories = () =>
 export function useListingAction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, action }: { id: string; action: "submit" | "archive" | "pause" | "resume" }) => (await api.post(`/provider/listings/${id}/${action}`)).data,
+    mutationFn: async ({ id, action }: { id: string; action: "submit" | "archive" | "pause" | "resume" | "restore" }) => (await api.post(`/provider/listings/${id}/${action}`)).data,
     onSettled: () => qc.invalidateQueries({ queryKey: ["provider"] }),
   });
 }

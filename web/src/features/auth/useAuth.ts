@@ -36,12 +36,18 @@ export function useAuth() {
 
   const login = useMutation({
     mutationFn: async (values: LoginValues) => (await api.post<{ user: AuthUser }>("/auth/login", values)).data.user,
-    onSuccess: (user) => qc.setQueryData(ME_KEY, user),
+    onSuccess: (user) => {
+      qc.setQueryData(ME_KEY, user);
+      void qc.invalidateQueries({ queryKey: ME_KEY }); // login response lacks emailVerifiedAt
+    },
   });
 
   const register = useMutation({
     mutationFn: async (values: RegisterValues) => (await api.post<{ user: AuthUser }>("/auth/register", values)).data.user,
-    onSuccess: (user) => qc.setQueryData(ME_KEY, user),
+    onSuccess: (user) => {
+      qc.setQueryData(ME_KEY, user);
+      void qc.invalidateQueries({ queryKey: ME_KEY }); // register response lacks emailVerifiedAt
+    },
   });
 
   const logout = useMutation({

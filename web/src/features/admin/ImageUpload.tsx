@@ -10,24 +10,24 @@ const TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGES = 10;
 
-/** Uploads several photos into the place's own folder. The first image is the cover. */
-export function ImageUpload({ folder, images, onChange }: { folder: string; images: string[]; onChange: (images: string[]) => void }) {
+/** Drag-and-drop or browse. Photos go into the item's own folder. The first image is the cover. */
+export function ImageUpload({ folder, images, onChange, endpoint = "/admin/uploads/places" }: { endpoint?: string; folder: string; images: string[]; onChange: (images: string[]) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const validFolder = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(folder);
 
-  const pick = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
-    e.target.value = ""; // lets the same files be chosen again
-    if (!files.length) return;
-    if (images.length + files.length > MAX_IMAGES) return setError(`A place can have up to ${MAX_IMAGES} images.`);
+  const [over, setOver] = useState(false);
+
+  const add = async (files: File[]) => {
+    if (!files.length || busy || !validFolder) return;
+    if (images.length + files.length > MAX_IMAGES) return setError(`You can add up to ${MAX_IMAGES} images.`);
     if (files.some((f) => !TYPES.includes(f.type) || f.size > MAX_BYTES)) return setError("Choose JPG, PNG or WebP images up to 5 MB each.");
     setError(null);
     setBusy(true);
     let next = images;
     try {
       for (const file of files) {
-        const { data } = await api.post<{ url: string }>(`/admin/uploads/places?folder=${folder}`, file, { headers: { "Content-Type": file.type }, timeout: 60_000 });
+        const { data } = await api.post<{ url: string }>(`${endpoint}?folder=${folder}`, file, { headers: { "Content-Type": file.type }, timeout: 60_000 });
         next = [...next, data.url];
         onChange(next); // keep what has uploaded even if a later file fails
       }
@@ -40,11 +40,17 @@ export function ImageUpload({ folder, images, onChange }: { folder: string; imag
 
   return (
     <Box>
-      <Button component="label" variant="outlined" startIcon={<UploadFile />} disabled={busy || !validFolder}>
-        {busy ? "Uploading…" : "Upload images"}
-        <input type="file" hidden multiple accept={TYPES.join(",")} onChange={pick} />
-      </Button>
-      {!validFolder && <Box sx={{ mt: 0.5, fontSize: 12, color: "text.secondary" }}>Enter the slug first. It names the image folder.</Box>}
+      <Box component="label"
+        onDragOver={(e: React.DragEvent) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+        onDrop={(e: React.DragEvent) => { e.preventDefault(); setOver(false); void add(Array.from(e.dataTransfer.files)); }}
+        sx={{ display: "block", textAlign: "center", p: 3, border: "2px dashed", borderColor: over ? "primary.main" : "divider", borderRadius: 3, bgcolor: over ? "secondary.light" : "background.paper", cursor: validFolder ? "pointer" : "not-allowed", opacity: validFolder ? 1 : 0.6, "&:focus-within": { borderColor: "primary.main" } }}>
+        <UploadFile color="primary" />
+        <Box sx={{ fontWeight: 600 }}>{busy ? "Uploading…" : "Drop images here or click to browse"}</Box>
+        <Box sx={{ fontSize: 12, color: "text.secondary" }}>JPG, PNG or WebP, up to 5 MB each, {MAX_IMAGES} images in all</Box>
+        <input type="file" multiple accept={TYPES.join(",")} disabled={busy || !validFolder} style={{ position: "absolute", opacity: 0, width: 1, height: 1 }}
+          onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void add(files); }} />
+      </Box>
+      {!validFolder && <Box sx={{ mt: 0.5, fontSize: 12, color: "text.secondary" }}>Enter the name or slug first. It names the image folder.</Box>}
       {error && <Alert severity="error" sx={{ mt: 1 }}>{error}</Alert>}
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mt: 1.5 }}>
         {images.map((src, n) => (

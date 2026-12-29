@@ -16,6 +16,9 @@ import { api, toApiError } from "@/services/api";
 import { useCategories, useMyBusiness, useSaveListing } from "./providerApi";
 
 type Rec = Record<string, string | number | null | undefined>;
+import { ImageUpload } from "@/features/admin/ImageUpload";
+import { folderName, placeImages } from "@/lib/place-images";
+
 const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 const EMPTY: ListingFormValues = { categoryId: "", name: "", subtype: "", shortDescription: "", description: "", address: "", area: "", imageUrl: "", imageAlt: "", latitude: "", longitude: "", contactPhone: "", whatsappPhone: "", priceFrom: "", priceBasis: "", capacity: "" };
 
@@ -27,7 +30,7 @@ export function ListingForm({ id }: { id?: string }) {
   if (existing.error) return <Alert severity="error">{toApiError(existing.error).message}</Alert>;
   const e = existing.data;
   const initial: ListingFormValues = e
-    ? { categoryId: s(e.categoryId), name: s(e.name), subtype: s(e.subtype), shortDescription: s(e.shortDescription), description: s(e.description), address: s(e.address), area: s(e.area), imageUrl: s(e.imageUrl), imageAlt: s(e.imageAlt), latitude: e.latitude === null ? "" : s(Number(e.latitude)), longitude: e.longitude === null ? "" : s(Number(e.longitude)), contactPhone: s(e.contactPhone), whatsappPhone: s(e.whatsappPhone), priceFrom: e.priceFrom === null ? "" : s(Number(e.priceFrom)), priceBasis: s(e.priceBasis), capacity: s(e.capacity) }
+    ? { categoryId: s(e.categoryId), name: s(e.name), subtype: s(e.subtype), shortDescription: s(e.shortDescription), description: s(e.description), address: s(e.address), area: s(e.area), gallery: (e.gallery as string[] | undefined) ?? [], imageUrl: s(e.imageUrl), imageAlt: s(e.imageAlt), latitude: e.latitude === null ? "" : s(Number(e.latitude)), longitude: e.longitude === null ? "" : s(Number(e.longitude)), contactPhone: s(e.contactPhone), whatsappPhone: s(e.whatsappPhone), priceFrom: e.priceFrom === null ? "" : s(Number(e.priceFrom)), priceBasis: s(e.priceBasis), capacity: s(e.capacity) }
     : EMPTY;
   return <Body id={id} initial={initial} status={e?.status} />;
 }
@@ -36,7 +39,7 @@ function Body({ id, initial, status }: { id?: string; initial: ListingFormValues
   const router = useRouter();
   const categories = useCategories();
   const save = useSaveListing(id);
-  const { register, control, handleSubmit, formState: { errors } } = useForm<ListingFormValues>({ resolver: zodResolver(listingFormSchema), defaultValues: initial });
+  const { register, control, handleSubmit, setValue, getValues, watch, formState: { errors } } = useForm<ListingFormValues>({ resolver: zodResolver(listingFormSchema), defaultValues: initial });
   const f = (n: keyof ListingFormValues) => ({ ...register(n), error: !!errors[n], helperText: errors[n]?.message });
   return (
     <Stack component="form" spacing={2} noValidate maxWidth={720} onSubmit={handleSubmit((v) => save.mutate(listingPayload(v), { onSuccess: () => router.push("/provider/listings") }))}>
@@ -54,8 +57,13 @@ function Body({ id, initial, status }: { id?: string; initial: ListingFormValues
       <TextField label="Full description" multiline minRows={5} {...f("description")} />
       <TextField label="Address" {...f("address")} />
       <TextField label="Area (e.g. Mullayanagiri)" {...f("area")} />
-      <TextField label="Photo URL (https)" {...f("imageUrl")} helperText={errors.imageUrl?.message ?? "Only use photos you own or have permission to use. Uploads are coming later."} />
-      <TextField label="Photo description (alt text)" {...f("imageAlt")} />
+      <ImageUpload endpoint="/provider/uploads" folder={folderName(watch("name"))} images={placeImages({ imageUrl: watch("imageUrl"), gallery: watch("gallery") })} onChange={(list) => {
+        setValue("imageUrl", list[0] ?? "", { shouldValidate: true, shouldDirty: true });
+        setValue("gallery", list.slice(1), { shouldDirty: true });
+        if (list.length && !getValues("imageAlt")) setValue("imageAlt", getValues("name"));
+      }} />
+      <TextField label="Photo URL (optional, if not uploading)" slotProps={{ inputLabel: { shrink: true } }} {...f("imageUrl")} helperText={errors.imageUrl?.message ?? "Only use photos you own or have permission to use."} />
+      <TextField label="Photo description (alt text)" slotProps={{ inputLabel: { shrink: true } }} {...f("imageAlt")} />
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
         <TextField label="Latitude" fullWidth {...f("latitude")} />
         <TextField label="Longitude" fullWidth {...f("longitude")} />

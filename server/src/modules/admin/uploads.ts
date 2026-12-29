@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import express, { Router } from "express";
+import express, { Router, type Request } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { AppError } from "../../utils/AppError.js";
 
 /**
- * Where place photos are saved. The default assumes the server runs from server/ next to web/.
+ * Where uploaded photos are saved. The default assumes the server runs from server/ next to web/.
  * NEEDS_CONFIRMATION: production hosting (object storage); `next start` may not serve files added after the build.
  */
-const DIR = path.resolve(process.env.PLACE_UPLOAD_DIR ?? "../web/public/images/places");
+const DIR = path.resolve(process.env.IMAGE_UPLOAD_DIR ?? "../web/public/images");
 
 /** Detects the type from the file's first bytes, not from what the browser claims. */
 function extensionOf(b: Buffer): "jpg" | "png" | "webp" | null {
@@ -20,22 +20,28 @@ function extensionOf(b: Buffer): "jpg" | "png" | "webp" | null {
   return null;
 }
 
-/** Mounted inside the admin router, so only admins reach it. */
-export const uploadsRouter = Router();
+const raw = express.raw({ type: ["image/jpeg", "image/png", "image/webp"], limit: "5mb" });
 
-uploadsRouter.post(
-  "/uploads/places",
-  express.raw({ type: ["image/jpeg", "image/png", "image/webp"], limit: "5mb" }),
-  asyncHandler(async (req, res) => {
+/** Saves one image under images/<area>/<folder>. `area` comes from the server, never from the client. */
+function save(area: (req: Request) => string) {
+  return asyncHandler(async (req, res) => {
     const ext = Buffer.isBuffer(req.body) ? extensionOf(req.body) : null;
     if (!ext) throw AppError.badRequest("Upload a JPG, PNG or WebP image");
-    // One folder per place. The strict pattern blocks path traversal.
     const folder = String(req.query.folder ?? "");
-    if (folder.length > 80 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(folder)) throw AppError.badRequest("A valid place slug is required");
-    const dir = path.join(DIR, folder);
+    if (folder.length > 80 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(folder)) throw AppError.badRequest("A valid folder name is required");
+    const relative = `${area(req)}/${folder}`;
     const name = `${randomUUID()}.${ext}`; // never use the client's file name
-    await mkdir(dir, { recursive: true });
-    await writeFile(path.join(dir, name), req.body as Buffer);
-    res.status(201).json({ url: `/images/places/${folder}/${name}` });
-  }),
-);
+    await mkdir(path.join(DIR, relative), { recursive: true });
+    await writeFile(path.join(DIR, relative, name), req.body as Buffer);
+    res.status(201).json({ url: `/images/${relative}/${name}` });
+  });
+}
+
+/** Mounted inside the admin router, so only admins reach it. */
+export const uploadsRouter = Router();
+uploadsRouter.post("/uploads/places", raw, save(() => "places"));
+uploadsRouter.post("/uploads/listings", raw, save(() => "listings/admin"));
+
+/** Mounted inside the provider router: each owner writes only under their own folder. */
+export const providerUploadsRouter = Router();
+providerUploadsRouter.post("/uploads", raw, save((req) => `listings/${req.user!.id}`));

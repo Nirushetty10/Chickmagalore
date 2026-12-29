@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ListingsIndex } from "@/features/listings/ListingsIndex";
+import { StaysIndex, type StaysParams } from "@/features/listings/StaysIndex";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +9,6 @@ export const metadata: Metadata = {
   alternates: { canonical: "/stays" },
 };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ page?: string; q?: string; sort?: string; verified?: string }> }) {
-  return <ListingsIndex category="stays" searchParams={await searchParams} />;
+export default async function Page({ searchParams }: { searchParams: Promise<StaysParams> }) {
+  return <StaysIndex searchParams={await searchParams} />;
 }

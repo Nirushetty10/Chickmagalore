@@ -1,7 +1,7 @@
 import type { ListingStatus } from "@prisma/client";
 import { AppError } from "../../utils/AppError.js";
 
-export type ProviderAction = "SUBMIT" | "ARCHIVE";
+export type ProviderAction = "SUBMIT" | "ARCHIVE" | "RESTORE";
 export type AdminDecision = "APPROVE" | "REJECT" | "REQUEST_CHANGES" | "SUSPEND" | "REINSTATE";
 
 interface Rule {
@@ -13,6 +13,7 @@ interface Rule {
 export const providerRules: Record<ProviderAction, Rule> = {
   SUBMIT: { from: ["DRAFT", "NEEDS_CHANGES", "REJECTED"], to: "PENDING_REVIEW" },
   ARCHIVE: { from: ["DRAFT", "NEEDS_CHANGES", "REJECTED", "PENDING_REVIEW", "APPROVED"], to: "ARCHIVED" },
+  RESTORE: { from: ["ARCHIVED"], to: "DRAFT" }, // back to draft, so it is reviewed again before going live
 };
 
 export const adminRules: Record<AdminDecision, Rule> = {

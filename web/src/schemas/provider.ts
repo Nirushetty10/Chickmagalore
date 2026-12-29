@@ -30,6 +30,7 @@ export const listingFormSchema = z
     address: z.string().max(300),
     area: z.string().max(100),
     imageUrl: z.string().trim(),
+    gallery: z.array(z.string()).max(9).optional(),
     imageAlt: z.string().max(200),
     latitude: z.string(),
     longitude: z.string(),
@@ -40,7 +41,7 @@ export const listingFormSchema = z
     capacity: z.string(),
   })
   .superRefine((v, ctx) => {
-    if (v.imageUrl && !/^https:\/\//.test(v.imageUrl)) ctx.addIssue({ code: "custom", path: ["imageUrl"], message: "Enter a full https:// image URL" });
+    if (v.imageUrl && !/^(https:\/\/|\/images\/)/.test(v.imageUrl)) ctx.addIssue({ code: "custom", path: ["imageUrl"], message: "Enter a full https:// image URL" });
     if (v.imageUrl && v.imageAlt.trim() === "") ctx.addIssue({ code: "custom", path: ["imageAlt"], message: "Describe the image for people using screen readers" });
     const num = (s: string) => (s.trim() === "" ? null : Number(s));
     const lat = num(v.latitude), lng = num(v.longitude), price = num(v.priceFrom), cap = num(v.capacity);
@@ -62,6 +63,7 @@ export const listingPayload = (v: ListingFormValues) => ({
   address: nn(v.address),
   area: nn(v.area),
   imageUrl: nn(v.imageUrl),
+  ...(v.gallery && { gallery: v.gallery }),
   imageAlt: nn(v.imageAlt),
   latitude: nn(v.latitude) === null ? null : Number(v.latitude),
   longitude: nn(v.longitude) === null ? null : Number(v.longitude),

@@ -5,7 +5,7 @@ import { Header } from "@/components/layout/Header";
 import { NAV_ITEMS, isActive } from "@/components/layout/nav";
 
 const path = vi.hoisted(() => ({ value: "/" }));
-vi.mock("next/navigation", () => ({ usePathname: () => path.value }));
+vi.mock("next/navigation", () => ({ usePathname: () => path.value, useRouter: () => ({ replace: vi.fn() }) }));
 const auth = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock("@/features/auth/useAuth", () => ({ useAuth: () => auth.value }));
 
@@ -53,15 +53,22 @@ describe("Header", () => {
     expect(screen.getByRole("link", { name: "Favorites" })).toHaveAttribute("href", "/login?next=/my-favorites");
   });
 
+  it("gives a business account only its dashboard, with no traveller navigation", () => {
+    state({ id: "2", name: "Ravi", email: "r@example.com", roles: ["TRAVELER", "PROVIDER"] });
+    render(<Header />);
+    expect(screen.queryByRole("link", { name: "Favorites" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Places" })).not.toBeInTheDocument();
+  });
+
   it("gives signed-in users an account menu with their pages, and role links only when they hold the role", async () => {
-    state({ id: "1", name: "Asha", email: "a@example.com", roles: ["TRAVELER", "PROVIDER"] });
+    state({ id: "1", name: "Asha", email: "a@example.com", roles: ["TRAVELER"] });
     render(<Header />);
     expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Favorites" })).toHaveAttribute("href", "/my-favorites");
     await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
     expect(await screen.findByRole("menuitem", { name: "Saved trips" })).toHaveAttribute("href", "/my-trips");
     expect(screen.getByRole("menuitem", { name: "My profile" })).toHaveAttribute("href", "/profile");
-    expect(screen.getByRole("menuitem", { name: "Provider dashboard" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Provider dashboard" })).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Admin" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
     expect(logoutMutate).toHaveBeenCalled();

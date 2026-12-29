@@ -22,6 +22,8 @@ export function VerifyEmail() {
   const note = deliveryNote(mode);
   const verify = useMutation({ mutationFn: async (t: string) => api.post("/auth/verify-email", { token: t }), onSuccess: () => qc.invalidateQueries({ queryKey: ["auth", "me"] }) });
   const resend = useMutation({ mutationFn: async () => (await api.post<{ alreadyVerified: boolean }>("/auth/resend-verification")).data });
+  // Development only, until email delivery is set up. The server refuses it elsewhere.
+  const skip = useMutation({ mutationFn: async () => api.post("/auth/dev-verify"), onSuccess: () => qc.invalidateQueries({ queryKey: ["auth", "me"] }) });
   const started = useRef(false);
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export function VerifyEmail() {
     }
   }, [token, verify]);
 
-  const home = user?.roles.includes("PROVIDER") ? "/provider/profile" : "/";
+  const home = user?.roles.includes("PROVIDER") ? "/provider/listings" : "/";
   let content: React.ReactNode;
   let title = "Check Your Email";
   let subtitle = "Almost there. Please verify your email to finish setting up.";
@@ -61,7 +63,11 @@ export function VerifyEmail() {
         {resend.isSuccess && <Alert severity="info">{resend.data.alreadyVerified ? "Your email is already verified." : note ? "A new link was created (see the note above)." : "A new link is on its way."}</Alert>}
         <Typography variant="body2" color="text.secondary">Didn&apos;t receive it? Check your spam folder, or request another.</Typography>
         <Button variant="outlined" disabled={resend.isPending} onClick={() => resend.mutate()}>{resend.isPending ? "Sending…" : "Resend verification email"}</Button>
-        <Button component={Link} href={home}>Continue to the site</Button>
+        {process.env.NODE_ENV === "development" && (
+          <Button variant="contained" color="warning" disabled={skip.isPending} onClick={() => skip.mutate()}>Continue without verification (development only)</Button>
+        )}
+        {skip.isError && <Alert severity="error">{toApiError(skip.error).message}</Alert>}
+        {!user.roles.includes("PROVIDER") && <Button component={Link} href={home}>Continue to the site</Button>}
       </Stack>
     );
   }

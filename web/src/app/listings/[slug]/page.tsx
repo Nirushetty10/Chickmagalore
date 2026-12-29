@@ -1,3 +1,5 @@
+import { ImageCarousel } from "@/components/ui/ImageCarousel";
+import { placeImages } from "@/lib/place-images";
 import type { Metadata } from "next";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -58,8 +60,7 @@ export default async function ListingPage({ params }: Props) {
       <Crumbs items={[{ label: "Home", href: "/" }, { label: l.category.name, href: `/${l.category.slug}` }, { label: l.name }]} />
 
       <Box sx={{ mt: 2, height: { xs: 220, md: 380 }, borderRadius: 4, overflow: "hidden", position: "relative", background: l.imageUrl ? undefined : "linear-gradient(135deg,#BFE3CB 0%,#7FB696 55%,#3F7C5C 100%)" }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {l.imageUrl && <img src={l.imageUrl} alt={l.imageAlt ?? ""} style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
+                {l.imageUrl && <ImageCarousel images={placeImages(l)} alt={l.imageAlt ?? ""} height="100%" dots />}
         <Box sx={{ position: "absolute", top: 12, right: 12 }}><FavoriteButton listingSlug={l.slug} label={l.name} redirectTo={`/listings/${l.slug}`} /></Box>
       </Box>
 

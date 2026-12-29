@@ -12,7 +12,6 @@ import Schedule from "@mui/icons-material/Schedule";
 import { ListingCard } from "@/components/ListingCard";
 import { Crumbs } from "@/components/ui/Crumbs";
 import { NearbyPlaces, type NearbyPlace } from "@/components/ui/NearbyPlaces";
-import { ImageCarousel } from "@/components/ui/ImageCarousel";
 import { placeImages } from "@/lib/place-images";
 import { PageHero } from "@/components/ui/PageHero";
 import { PromoCard } from "@/components/ui/SidePanels";
@@ -53,23 +52,18 @@ export default async function PlacePage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
       <PageHero
         size="lg"
-        image={place.imageUrl}
+        slides={placeImages(place)}
         top={<Crumbs light items={[{ label: "Home", href: "/" }, { label: "Places", href: "/places" }, { label: place.name }]} />}
         title={place.name}
         subtitle={place.area ?? undefined}
       >
-        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center" }}>
+        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center", "& .MuiButton-root": { bgcolor: "rgba(255,255,255,.92)", px: 1.5, "&:hover": { bgcolor: "#fff" } } }}>
           {place.tags.map((t) => <Chip key={t} icon={<TagIcon tag={t} />} label={tagLabel(t)} sx={{ bgcolor: "rgba(255,255,255,.92)" }} />)}
           <FavoriteButton attractionSlug={place.slug} label={place.name} redirectTo={`/places/${place.slug}`} />
         </Box>
       </PageHero>
 
       <Container maxWidth="lg" sx={{ py: 4 }}>
-        {placeImages(place).length > 1 && (
-          <Box sx={{ mb: 4, borderRadius: 4, overflow: "hidden" }}>
-            <ImageCarousel images={placeImages(place)} alt={place.imageAlt ?? place.name} height={{ xs: 240, md: 460 }} dots />
-          </Box>
-        )}
         {(place.visitMinutes || place.area) && (
           <Box sx={{ display: "flex", gap: 4, flexWrap: "wrap", p: 2.5, mb: 4, bgcolor: "background.paper", borderRadius: 4, boxShadow: "0 2px 14px rgba(28,40,34,0.08)" }}>
             {place.visitMinutes && <Fact icon={<Schedule />} label="Visit duration" value={formatVisit(place.visitMinutes)} />}

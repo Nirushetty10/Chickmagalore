@@ -1,3 +1,4 @@
+import { prisma } from "../../database/prisma.js";
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { asyncHandler } from "../../utils/asyncHandler.js";
@@ -109,6 +110,18 @@ export function createAuthRouter() {
       res.status(204).end();
     }),
   );
+
+  // Temporary shortcut while email is not set up. Needs NODE_ENV=development set explicitly, not defaulted.
+  if (process.env.NODE_ENV === "development") {
+    router.post(
+      "/dev-verify",
+      requireAuth,
+      asyncHandler(async (req, res) => {
+        await prisma.user.update({ where: { id: req.user!.id }, data: { emailVerifiedAt: new Date() } });
+        res.json({ verified: true });
+      }),
+    );
+  }
 
   router.post(
     "/resend-verification",

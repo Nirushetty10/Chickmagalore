@@ -17,6 +17,9 @@ export const businessCreate = z
   .strict();
 export const businessPatch = businessCreate.partial().strict();
 
+/** An https URL, or an uploaded file under /images/. */
+const imagePath = z.string().max(500).refine((v) => /^\/images\/[\w\-/]+\.(jpe?g|png|webp)$/i.test(v) || (v.startsWith("https://") && z.string().url().safeParse(v).success), "Use an https:// URL or an uploaded image");
+
 export const listingBase = z
   .object({
     categoryId: z.string().uuid(),
@@ -26,7 +29,8 @@ export const listingBase = z
     description: z.string().trim().max(5000).nullable().default(null),
     address: z.string().trim().max(300).nullable().default(null),
     area: z.string().trim().max(100).nullable().default(null),
-    imageUrl: z.string().url().max(500).refine((v) => v.startsWith("https://"), "Use an https:// image URL").nullable().default(null),
+    imageUrl: imagePath.nullable().default(null),
+    gallery: z.array(imagePath).max(9).default([]),
     imageAlt: z.string().trim().max(200).nullable().default(null),
     latitude: z.number().min(-90).max(90).nullable().default(null),
     longitude: z.number().min(-180).max(180).nullable().default(null),
@@ -51,6 +55,9 @@ export const publicListQuery = z.object({
   pageSize: z.coerce.number().int().min(1).max(50).default(12),
   category: z.string().max(60).optional(),
   area: z.string().trim().max(100).optional(),
+  subtype: z.string().trim().max(60).optional(),
+  minGuests: z.coerce.number().int().min(1).max(100).optional(),
+  maxPrice: z.coerce.number().positive().optional(),
   q: z.string().trim().max(100).optional(),
   verified: z.enum(["true"]).optional(),
   sort: z.enum(["newest", "name", "price_asc"]).default("newest"),

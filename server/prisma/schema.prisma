@@ -244,6 +244,7 @@ model Business {
   description   String?
   phone         String?
   whatsappPhone String?
+  addedByAdmin  Boolean   @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   owner         User      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
@@ -272,6 +273,10 @@ model Listing {
   priceBasis       PriceBasis?
   currency         String        @default("INR")
   capacity         Int?
+  /// Extra photos shown after imageUrl (the cover).
+  gallery          String[]      @default([])
+  /// Set by the owner at any time; never reviewed.
+  roomsAvailable   Int?
   status           ListingStatus @default(DRAFT)
   pausedAt         DateTime? // provider-controlled; a paused listing is hidden but stays APPROVED
   // Set only by an admin. Approval alone does NOT make a listing "verified".

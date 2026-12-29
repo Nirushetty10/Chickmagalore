@@ -57,7 +57,7 @@ export function Destinations({ places }: { places: Item[] }) {
 }
 
 /** Illustrated map: pins are placed from stored coordinates, no map library or API key. */
-export function MapPanel({ places, flush = false }: { places: Item[]; flush?: boolean }) {
+export function MapPanel({ places, flush = false, base = "/places" }: { places: Pick<Item, "slug" | "name" | "latitude" | "longitude" | "imageUrl">[]; flush?: boolean; base?: string }) {
   const town = { latitude: 13.32, longitude: 75.77 };
   const pins = places.filter((p) => p.latitude && p.longitude).map((p) => ({ p, lat: Number(p.latitude), lng: Number(p.longitude) }));
   const lats = [town.latitude, ...pins.map((x) => x.lat)], lngs = [town.longitude, ...pins.map((x) => x.lng)];
@@ -68,7 +68,7 @@ export function MapPanel({ places, flush = false }: { places: Item[]; flush?: bo
   return (
     <Box aria-label="Map of places" sx={{ position: "relative", minHeight: flush ? 340 : 280, mt: flush ? 0 : { xs: 2, lg: 0 }, borderRadius: 4, overflow: "hidden", bgcolor: "#D9EBD3", backgroundImage: "linear-gradient(35deg, transparent 48%, #F3E3A6 49% 50%, transparent 51%)" }}>
       {pins.map(({ p, lat, lng }) => (
-        <Box key={p.slug} component={Link} href={href(p)} title={p.name} sx={{ position: "absolute", ...pos(lat, lng), transform: "translate(-50%,-50%)", textAlign: "center", textDecoration: "none", color: "text.primary", fontSize: 11, fontWeight: 600 }}>
+        <Box key={p.slug} component={Link} href={`${base}/${p.slug}`} title={p.name} sx={{ position: "absolute", ...pos(lat, lng), transform: "translate(-50%,-50%)", textAlign: "center", textDecoration: "none", color: "text.primary", fontSize: 11, fontWeight: 600 }}>
           <Box sx={{ width: 36, height: 36, mx: "auto", borderRadius: "50%", border: "3px solid #fff", boxShadow: 2, background: p.imageUrl ? `url("${p.imageUrl}") center/cover` : "#3F7C5C" }} />
           {p.name}
         </Box>

@@ -1,0 +1,2 @@
+ALTER TABLE "Listing" ADD COLUMN "roomsAvailable" INTEGER;
+ALTER TABLE "Business" ADD COLUMN "addedByAdmin" BOOLEAN NOT NULL DEFAULT false;

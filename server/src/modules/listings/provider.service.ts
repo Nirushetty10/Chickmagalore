@@ -67,7 +67,7 @@ export async function listMyListings(userId: string) {
   return prisma.listing.findMany({
     where: { business: { ownerId: userId } },
     orderBy: { updatedAt: "desc" },
-    select: { id: true, slug: true, name: true, status: true, pausedAt: true, verifiedAt: true, updatedAt: true, category: { select: { slug: true, name: true } } },
+    select: { id: true, slug: true, name: true, status: true, pausedAt: true, verifiedAt: true, updatedAt: true, priceFrom: true, roomsAvailable: true, category: { select: { slug: true, name: true } } },
   });
 }
 
@@ -92,7 +92,8 @@ export async function updateMyListing(userId: string, id: string, patch: Partial
       assertListingValid({
         latitude: num(current.latitude), longitude: num(current.longitude), priceFrom: num(current.priceFrom), priceBasis: current.priceBasis, imageUrl: current.imageUrl, imageAlt: current.imageAlt, ...patch,
       });
-      const reopen = current.status === "APPROVED" && Object.keys(patch).length > 0;
+      // Price changes are the owner's call; only other edits send an approved listing back to review.
+      const reopen = current.status === "APPROVED" && Object.entries(patch).some(([k, v]) => k !== "priceFrom" && k !== "priceBasis" && String(current[k as keyof typeof current] ?? "") !== String(v ?? ""));
       const updated = await tx.listing.update({ where: { id }, data: { ...patch, ...(reopen ? { status: "PENDING_REVIEW" as const, pausedAt: null } : {}) } });
       if (reopen) await event(tx, id, userId, "APPROVED", "PENDING_REVIEW", "Edited after approval; re-review required");
       return updated;
@@ -103,6 +104,16 @@ export async function updateMyListing(userId: string, id: string, patch: Partial
   }
 }
 
+/** Rooms and price apply immediately and never change the review status. */
+export function updateAvailability(userId: string, id: string, input: { priceFrom: number | null; roomsAvailable: number | null }) {
+  return prisma.$transaction(async (tx) => {
+    const current = await getOwned(tx, userId, id);
+    if (!EDITABLE.includes(current.status)) throw new AppError(409, "NOT_EDITABLE", `A ${current.status.toLowerCase()} listing cannot be edited`);
+    const priceBasis = input.priceFrom === null ? null : (current.priceBasis ?? "PER_NIGHT");
+    return tx.listing.update({ where: { id }, data: { ...input, priceBasis } });
+  });
+}
+
 export function submitListing(userId: string, id: string) {
   return prisma.$transaction(async (tx) => {
     const current = await getOwned(tx, userId, id);
@@ -110,6 +121,16 @@ export function submitListing(userId: string, id: string) {
     assertSubmittable(current);
     const updated = await tx.listing.update({ where: { id }, data: { status: to } });
     await event(tx, id, userId, current.status, to, "Submitted for review");
+    return updated;
+  });
+}
+
+export function restoreListing(userId: string, id: string) {
+  return prisma.$transaction(async (tx) => {
+    const current = await getOwned(tx, userId, id);
+    const to = nextStatus(providerRules.RESTORE, current.status);
+    const updated = await tx.listing.update({ where: { id }, data: { status: to } });
+    await event(tx, id, userId, current.status, to, "Restored from archive");
     return updated;
   });
 }
