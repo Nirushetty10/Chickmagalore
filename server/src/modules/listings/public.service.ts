@@ -8,7 +8,7 @@ import { paginated } from "../../utils/pagination.js";
 const publicWhere: Prisma.ListingWhereInput = { status: "APPROVED", pausedAt: null };
 
 export const listingCardSelect = {
-  id: true, imageUrl: true, imageAlt: true, gallery: true, slug: true, name: true, subtype: true, shortDescription: true, description: true, address: true, area: true,
+  id: true, imageUrl: true, imageAlt: true, gallery: true, destination: { select: { slug: true, name: true } }, slug: true, name: true, subtype: true, shortDescription: true, description: true, address: true, area: true,
   latitude: true, longitude: true, contactPhone: true, whatsappPhone: true, priceFrom: true, priceBasis: true,
   currency: true, capacity: true, roomsAvailable: true, verifiedAt: true, updatedAt: true,
   category: { select: { slug: true, name: true } },
@@ -30,6 +30,7 @@ export async function listPublic(q: PublicListQuery) {
     ...publicWhere,
     ...(q.category ? { category: { slug: q.category } } : {}),
     ...(q.area ? { area: { contains: q.area, mode: "insensitive" } } : {}),
+    ...(q.district ? { destination: { slug: q.district } } : {}),
     ...(q.subtype ? { subtype: { contains: q.subtype, mode: "insensitive" } } : {}),
     ...(q.minGuests ? { capacity: { gte: q.minGuests } } : {}),
     ...(q.maxPrice ? { priceFrom: { lte: q.maxPrice } } : {}),

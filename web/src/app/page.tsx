@@ -1,3 +1,5 @@
+import { DISTRICTS, districtName, districtPath } from "@/lib/districts";
+import { BRAND } from "@/lib/brand";
 import { StayCard } from "@/features/listings/StaysIndex";
 import { EmptyState } from "@/components/EmptyState";
 import type { Metadata } from "next";
@@ -19,21 +21,31 @@ import { tryFetchContent, type Listing, type Paginated, type Place } from "@/lib
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: { absolute: "Chikmagalur: Beyond the Ordinary | Travel Guide, Stays & Free Trip Planner" },
-  description: "Plan a trip to Chikmagalur (Chikkamagaluru), Karnataka: places to visit, stays, transport, local experiences and a free itinerary planner.",
-  alternates: { canonical: "/" },
-};
+type Props = { searchParams: Promise<{ district?: string }> };
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const { district } = await searchParams;
+  const name = districtName(district);
+  return {
+    title: { absolute: name ? `${name}: places, stays and transport | ${BRAND.name}` : `${BRAND.name}: ${BRAND.tagline}` },
+    description: `Places to visit, stays, transport and a free trip planner in ${name ? `${name}, Karnataka` : "Karnataka"}.`,
+    alternates: { canonical: districtPath(name ? district! : "") },
+  };
+}
 
 const video = process.env.NEXT_PUBLIC_HERO_VIDEO_URL;
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: Props) {
+  const requested = (await searchParams).district;
+  const name = districtName(requested);
+  const district = name ? requested! : "";
+  const only = district ? `&district=${district}` : "";
   const [featured, places] = await Promise.all([
-    tryFetchContent<Paginated<Place>>("/places?featured=true&pageSize=4"),
-    tryFetchContent<Paginated<Place>>("/places?pageSize=4"),
+    tryFetchContent<Paginated<Place>>(`/places?featured=true&pageSize=4${only}`),
+    tryFetchContent<Paginated<Place>>(`/places?pageSize=4${only}`),
   ]);
   const list = places?.items ?? [];
-  const stays = await tryFetchContent<Paginated<Listing>>("/listings?category=stays&pageSize=4");
+  const stays = await tryFetchContent<Paginated<Listing>>(`/listings?category=stays&pageSize=4${only}`);
   return (
     <>
       <PageHero
@@ -41,9 +53,9 @@ export default async function HomePage() {
         overlap
         image={process.env.NEXT_PUBLIC_HERO_IMAGE_URL ?? "/design/hero.jpg"}
         eyebrow="Explore · Discover · Experience"
-        title="Chikmagalur"
-        accent="Beyond the Ordinary"
-        subtitle="Mist-covered hills, coffee-scented trails, serene waterfalls and authentic local experiences in the heart of Karnataka."
+        title={name ?? "One State"}
+        accent={name ? "Beyond the Ordinary" : "Many Worlds"}
+        subtitle={name ? `Places, stays and transport in ${name}, Karnataka.` : "Hills, coasts, forests and heritage across Karnataka. Pick a district to start exploring."}
         aside={<FeaturedCard items={featured?.items ?? []} />}
       >
         <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
@@ -56,9 +68,17 @@ export default async function HomePage() {
         <SearchCard />
         <CategoryRow />
         <Box sx={{ display: "grid", columnGap: 2, mt: { lg: -5 }, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 260px" } }}>
-          <Destinations places={list} />
+          <Destinations places={list} where={name ?? "Karnataka"} allHref={districtPath(district, "places")} />
           <MapPanel places={list} />
         </Box>
+
+        {!district && (
+          <Box component="nav" aria-label="Districts" sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "repeat(3, 1fr)" }, mt: 3 }}>
+            {DISTRICTS.map((d) => (
+              <Button key={d.slug} component={Link} href={districtPath(d.slug)} variant="outlined" endIcon={<ArrowForward />} sx={{ py: 2.5, justifyContent: "space-between", fontSize: 18 }}>{d.name}</Button>
+            ))}
+          </Box>
+        )}
 
         <Box component="section" aria-labelledby="stays-heading" sx={{ mt: 3 }}>
           <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 1, mb: 1.5 }}>
@@ -67,7 +87,7 @@ export default async function HomePage() {
               <Typography id="stays-heading" variant="h4" component="h2" sx={{ fontSize: 28 }}>Popular Stays</Typography>
               <Typography color="text.secondary">Homestays and resorts amidst coffee estates and misty hills</Typography>
             </Box>
-            <Button component={Link} href="/stays" endIcon={<ArrowForward />}>View all stays</Button>
+            <Button component={Link} href={districtPath(district, "stays")} endIcon={<ArrowForward />}>View all stays</Button>
           </Box>
           {stays?.items.length ? (
             <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(4, 1fr)" }, mr: { lg: "276px" } }}>

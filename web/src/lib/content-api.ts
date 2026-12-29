@@ -84,6 +84,7 @@ export interface Listing {
   currency: string;
   capacity: number | null;
   roomsAvailable?: number | null;
+  destination?: { slug: string; name: string } | null;
   gallery?: string[];
   verifiedAt: string | null;
   updatedAt: string;

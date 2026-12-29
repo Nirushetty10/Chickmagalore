@@ -10,6 +10,7 @@ export const placesRouter = Router();
 
 const placesQuery = paginationQuery.extend({
   featured: z.enum(["true"]).optional(),
+  district: z.string().max(60).optional(),
   tag: z.enum(INTERESTS).optional(),
   q: z.string().trim().max(100).optional(),
 });
@@ -19,8 +20,8 @@ placesRouter.get(
   asyncHandler(async (req, res) => {
     const parsed = placesQuery.safeParse(req.query);
     if (!parsed.success) throw AppError.badRequest("Invalid query", parsed.error.flatten());
-    const { featured, tag, q, ...pagination } = parsed.data;
-    res.json(await listPlaces(pagination, { featured: featured === "true", tag, q: q || undefined }));
+    const { featured, tag, q, district, ...pagination } = parsed.data;
+    res.json(await listPlaces(pagination, { featured: featured === "true", tag, q: q || undefined, district }));
   }),
 );
 

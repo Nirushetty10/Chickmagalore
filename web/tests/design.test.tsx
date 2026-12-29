@@ -102,14 +102,14 @@ describe("home search card", () => {
     expect(push).toHaveBeenCalledWith("/stays?q=aldur%20homestay");
     push.mockClear();
     // The typed keyword is kept when switching sections...
-    await userEvent.click(screen.getByRole("tab", { name: "Guides" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Places" }));
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
-    expect(push).toHaveBeenCalledWith("/guides?q=aldur%20homestay");
+    expect(push).toHaveBeenCalledWith("/places?q=aldur%20homestay");
     push.mockClear();
     // ...and an empty search simply opens the section.
-    await userEvent.clear(screen.getByLabelText("Guides"));
+    await userEvent.clear(screen.getByLabelText("Places"));
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
-    expect(push).toHaveBeenCalledWith("/guides");
+    expect(push).toHaveBeenCalledWith("/places");
   });
 });
 

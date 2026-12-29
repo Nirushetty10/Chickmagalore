@@ -5,6 +5,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
 import Box from "@mui/material/Box";
 import { theme } from "@/theme";
+import { BRAND } from "@/lib/brand";
 import { QueryProvider } from "./providers";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
@@ -16,7 +17,8 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: { default: "Chikmagalur Travel Guide & Trip Planner", template: "%s | Chikmagalur" },
+  title: { default: `${BRAND.name}: ${BRAND.tagline}`, template: `%s | ${BRAND.name}` },
+  openGraph: { siteName: BRAND.name },
   description: "Discover places, stays, transport and guides in Chikmagalur (Chikkamagaluru), Karnataka.",
 };
 

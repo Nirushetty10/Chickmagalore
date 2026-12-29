@@ -31,11 +31,13 @@ export interface PlaceFilters {
   featured?: boolean;
   tag?: string;
   q?: string;
+  district?: string;
 }
 
 export async function listPlaces(pagination: Pagination, filters: PlaceFilters = {}) {
   const where: Prisma.AttractionWhereInput = {
     status: PublicationStatus.PUBLISHED,
+    ...(filters.district ? { destination: { slug: filters.district } } : {}),
     ...(filters.featured ? { featured: true } : {}),
     ...(filters.tag ? { tags: { has: filters.tag } } : {}),
     ...(filters.q ? { OR: [{ name: { contains: filters.q, mode: "insensitive" } }, { overview: { contains: filters.q, mode: "insensitive" } }, { area: { contains: filters.q, mode: "insensitive" } }] } : {}),

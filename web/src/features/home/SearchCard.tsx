@@ -26,7 +26,6 @@ const TABS: { key: TabKey; label: string; href?: string; placeholder?: string }[
   { key: "places", label: "Places", href: "/places", placeholder: "Search places, e.g. waterfall" },
   { key: "stays", label: "Stays", href: "/stays", placeholder: "Search stays by name or area" },
   { key: "transport", label: "Transport", href: "/transport", placeholder: "Search taxis, rentals, transfers" },
-  { key: "guides", label: "Guides", href: "/guides", placeholder: "Search travel guides" },
 ];
 
 /** Small caption above a field, as in the design. */

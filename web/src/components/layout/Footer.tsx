@@ -5,7 +5,7 @@ import Typography from "@mui/material/Typography";
 import { Logo } from "@/components/brand/Logo";
 
 const COLUMNS = [
-  { title: "Explore", links: [["Places to visit", "/places"], ["Stays", "/stays"], ["Transport", "/transport"], ["Experiences", "/activities"], ["Travel guides", "/guides"]] },
+  { title: "Explore", links: [["Places to visit", "/places"], ["Stays", "/stays"], ["Transport", "/transport"]] },
   { title: "Plan", links: [["Trip planner", "/plan-your-trip"], ["Saved trips", "/my-trips"], ["Favorites", "/my-favorites"], ["My enquiries", "/my-enquiries"]] },
   { title: "For businesses", links: [["List your business", "/list-your-business"], ["Provider dashboard", "/provider/listings"]] },
 ] as const;
@@ -18,7 +18,7 @@ export function Footer() {
         <Box sx={{ display: "grid", gap: 4, gridTemplateColumns: { xs: "1fr 1fr", md: "1.6fr 1fr 1fr 1fr" } }}>
           <Box sx={{ gridColumn: { xs: "1 / -1", md: "auto" } }}>
             <Logo light />
-            <Typography variant="body2" sx={{ mt: 2, maxWidth: 320, opacity: 0.85 }}>A regional guide, free trip planner and marketplace for Chikmagalur (Chikkamagaluru), Karnataka.</Typography>
+            <Typography variant="body2" sx={{ mt: 2, maxWidth: 320, opacity: 0.85 }}>Places, stays, transport and a free trip planner across Karnataka, starting with Chikmagalur (Chikkamagaluru).</Typography>
           </Box>
           {COLUMNS.map((c) => (
             <Box key={c.title} component="nav" aria-label={c.title}>

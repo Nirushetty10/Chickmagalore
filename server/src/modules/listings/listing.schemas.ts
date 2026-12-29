@@ -23,6 +23,7 @@ const imagePath = z.string().max(500).refine((v) => /^\/images\/[\w\-/]+\.(jpe?g
 export const listingBase = z
   .object({
     categoryId: z.string().uuid(),
+    destinationId: z.string().uuid().nullable().default(null),
     name: z.string().trim().min(2).max(120),
     subtype: z.string().trim().max(60).nullable().default(null),
     shortDescription: z.string().trim().max(200).nullable().default(null),
@@ -55,6 +56,7 @@ export const publicListQuery = z.object({
   pageSize: z.coerce.number().int().min(1).max(50).default(12),
   category: z.string().max(60).optional(),
   area: z.string().trim().max(100).optional(),
+  district: z.string().max(60).optional(),
   subtype: z.string().trim().max(60).optional(),
   minGuests: z.coerce.number().int().min(1).max(100).optional(),
   maxPrice: z.coerce.number().positive().optional(),

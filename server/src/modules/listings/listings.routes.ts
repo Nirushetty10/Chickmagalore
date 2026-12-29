@@ -13,6 +13,7 @@ import * as prov from "./provider.service.js";
 
 export const publicListingsRouter = Router();
 
+publicListingsRouter.get("/destinations", asyncHandler(async (_req, res) => { res.json({ items: await prisma.destination.findMany({ select: { slug: true, name: true }, orderBy: { name: "asc" } }) }); }));
 publicListingsRouter.get("/categories", asyncHandler(async (_req, res) => { res.json({ items: await pub.listCategories() }); }));
 publicListingsRouter.get("/listings", asyncHandler(async (req, res) => { res.json(await pub.listPublic(parse(publicListQuery, req.query))); }));
 publicListingsRouter.get("/listings/slugs", asyncHandler(async (_req, res) => { res.json({ items: await pub.listPublicSlugs() }); }));
@@ -32,6 +33,7 @@ export function createProviderRouter() {
     next();
   }));
   r.use(providerUploadsRouter);
+  r.get("/destinations", asyncHandler(async (_req, res) => { res.json({ items: await prisma.destination.findMany({ select: { id: true, slug: true, name: true }, orderBy: { name: "asc" } }) }); }));
   const uid = (req: { user?: { id: string } }) => req.user!.id;
 
   r.get("/business", asyncHandler(async (req, res) => { res.json(await prov.getBusiness(uid(req))); }));

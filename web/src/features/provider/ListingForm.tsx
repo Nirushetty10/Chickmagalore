@@ -1,4 +1,5 @@
 "use client";
+import { useDistricts } from "./useDistricts";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Controller, useForm } from "react-hook-form";
@@ -30,7 +31,7 @@ export function ListingForm({ id }: { id?: string }) {
   if (existing.error) return <Alert severity="error">{toApiError(existing.error).message}</Alert>;
   const e = existing.data;
   const initial: ListingFormValues = e
-    ? { categoryId: s(e.categoryId), name: s(e.name), subtype: s(e.subtype), shortDescription: s(e.shortDescription), description: s(e.description), address: s(e.address), area: s(e.area), gallery: (e.gallery as string[] | undefined) ?? [], imageUrl: s(e.imageUrl), imageAlt: s(e.imageAlt), latitude: e.latitude === null ? "" : s(Number(e.latitude)), longitude: e.longitude === null ? "" : s(Number(e.longitude)), contactPhone: s(e.contactPhone), whatsappPhone: s(e.whatsappPhone), priceFrom: e.priceFrom === null ? "" : s(Number(e.priceFrom)), priceBasis: s(e.priceBasis), capacity: s(e.capacity) }
+    ? { categoryId: s(e.categoryId), destinationId: s(e.destinationId), name: s(e.name), subtype: s(e.subtype), shortDescription: s(e.shortDescription), description: s(e.description), address: s(e.address), area: s(e.area), gallery: (e.gallery as string[] | undefined) ?? [], imageUrl: s(e.imageUrl), imageAlt: s(e.imageAlt), latitude: e.latitude === null ? "" : s(Number(e.latitude)), longitude: e.longitude === null ? "" : s(Number(e.longitude)), contactPhone: s(e.contactPhone), whatsappPhone: s(e.whatsappPhone), priceFrom: e.priceFrom === null ? "" : s(Number(e.priceFrom)), priceBasis: s(e.priceBasis), capacity: s(e.capacity) }
     : EMPTY;
   return <Body id={id} initial={initial} status={e?.status} />;
 }
@@ -38,6 +39,7 @@ export function ListingForm({ id }: { id?: string }) {
 function Body({ id, initial, status }: { id?: string; initial: ListingFormValues; status?: string }) {
   const router = useRouter();
   const categories = useCategories();
+  const districts = useDistricts("provider");
   const save = useSaveListing(id);
   const { register, control, handleSubmit, setValue, getValues, watch, formState: { errors } } = useForm<ListingFormValues>({ resolver: zodResolver(listingFormSchema), defaultValues: initial });
   const f = (n: keyof ListingFormValues) => ({ ...register(n), error: !!errors[n], helperText: errors[n]?.message });
@@ -46,9 +48,14 @@ function Body({ id, initial, status }: { id?: string; initial: ListingFormValues
       <Typography variant="h5" component="h1">{id ? "Edit listing" : "New listing"}</Typography>
       {status === "APPROVED" && <Alert severity="warning">This listing is live. Saving changes sends it back to review and hides it until it is approved again.</Alert>}
       {save.isError && <Alert severity="error">{toApiError(save.error).message}</Alert>}
+      <Controller name="destinationId" control={control} render={({ field }) => (
+        <TextField select label="District" {...field} value={districts.some((d) => d.id === field.value) ? field.value : ""} helperText="Chikmagalur if not chosen">
+          {districts.map((d) => <MenuItem key={d.id} value={d.id}>{d.name}</MenuItem>)}
+        </TextField>
+      )} />
       <Controller name="categoryId" control={control} render={({ field }) => (
         <TextField select label="Category" {...field} error={!!errors.categoryId} helperText={errors.categoryId?.message}>
-          {(categories.data ?? []).map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
+          {(categories.data ?? []).filter((c) => c.slug !== "activities").map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
         </TextField>
       )} />
       <TextField label="Name" {...f("name")} />

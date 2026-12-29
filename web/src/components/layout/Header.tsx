@@ -1,4 +1,5 @@
 "use client";
+import { DistrictPicker } from "./DistrictPicker";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -48,6 +49,7 @@ export function Header() {
     <AppBar position="sticky" color="inherit" elevation={0} sx={{ bgcolor: "rgba(251,248,241,0.92)", backdropFilter: "blur(10px)", borderBottom: 1, borderColor: "divider" }}>
       <Toolbar sx={{ gap: 1.5, minHeight: { xs: 56, md: 56 }, px: { lg: "8.5%" } }}>
         <Logo />
+        {!providerOnly && <DistrictPicker />}
         {providerOnly && <ProviderRedirect verifiedAt={user?.emailVerifiedAt} />}
         {providerOnly ? <Box sx={{ flex: 1 }} /> : (
         <Box component="nav" aria-label="Primary" sx={{ display: { xs: "none", lg: "flex" }, gap: 0.5, mx: "auto" }}>

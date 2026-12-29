@@ -64,12 +64,12 @@ adminStaysRouter.post("/stays", asyncHandler(async (req, res) => {
   const { ownerEmail, ...input } = parse(body, req.body);
   assertListingValid(input);
   assertSubmittable(input);
-  const category = await prisma.category.findUniqueOrThrow({ where: { slug: "stays" } });
+  const category = await prisma.listingCategory.findUniqueOrThrow({ where: { slug: "stays" } });
   const passwordHash = await argon2.hash(newOpaqueToken(), { type: argon2.argon2id });
   const id = await prisma.$transaction(async (tx) => {
     const owner = await tx.user.create({ data: { email: `unclaimed-${randomUUID()}${PLACEHOLDER}`, name: input.name, passwordHash, roles: { create: [{ role: Role.TRAVELER }, { role: Role.PROVIDER }] } } });
     const business = await tx.business.create({ data: { ownerId: owner.id, name: input.name, slug: slugOf(input.name), phone: input.contactPhone, whatsappPhone: input.whatsappPhone, addedByAdmin: true } });
-    const listing = await tx.listing.create({ data: { ...input, categoryId: category.id, businessId: business.id, slug: slugOf(input.name), status: "APPROVED" } });
+    const listing = await tx.listing.create({ data: { ...input, destinationId: input.destinationId ?? (await tx.destination.findUnique({ where: { slug: "chikmagalur" } }))?.id, categoryId: category.id, businessId: business.id, slug: slugOf(input.name), status: "APPROVED" } });
     return listing.id;
   });
   if (ownerEmail) await linkOwner(id, ownerEmail);

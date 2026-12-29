@@ -6,10 +6,12 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
+import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { ImageUpload } from "@/features/admin/ImageUpload";
 import { folderName } from "@/lib/place-images";
+import { useDistricts } from "@/features/provider/useDistricts";
 import { api, toApiError } from "@/services/api";
 
 interface Row { id: string; name: string; area: string | null; ownerEmail: string | null; claimed: boolean }
@@ -21,10 +23,22 @@ const FIELDS = [
 ] as const;
 const NUMBERS = ["priceFrom", "roomsAvailable", "capacity", "latitude", "longitude"];
 
+/** The server's message plus the rejected fields, so the admin knows what to fix. */
+function explain(error: unknown): string {
+  const fields = (error as { response?: { data?: { error?: { details?: { fieldErrors?: Record<string, string[]> } } } } }).response?.data?.error?.details?.fieldErrors ?? {};
+  const list = Object.entries(fields).map(([k, m]) => `${FIELDS.find(([name]) => name === k)?.[1].replace(" *", "") ?? k}: ${m.join(", ")}`);
+  return [toApiError(error).message, ...list].join(" · ");
+}
+
+const HINTS: Record<string, string> = { contactPhone: "Digits with country code, for example +91 followed by 10 digits", latitude: "Fill latitude and longitude together, or leave both empty" };
+const MAX: Record<string, number> = { name: 120, subtype: 60, shortDescription: 200, description: 5000, area: 100, address: 300 };
+
 export function AdminStays() {
   const qc = useQueryClient();
   const [v, setV] = useState<Record<string, string>>({});
   const [images, setImages] = useState<string[]>([]);
+  const districts = useDistricts("admin");
+  const [district, setDistrict] = useState("");
   const [ok, setOk] = useState(false);
   const [emails, setEmails] = useState<Record<string, string>>({});
   const list = useQuery({ queryKey: ["admin", "stays"], queryFn: async () => (await api.get<{ items: Row[] }>("/admin/stays")).data.items });
@@ -35,6 +49,7 @@ export function AdminStays() {
       for (const [k] of FIELDS) { const t = (v[k] ?? "").trim(); body[k] = !t ? null : NUMBERS.includes(k) ? Number(t) : t; }
       if (images.length) Object.assign(body, { imageUrl: images[0], gallery: images.slice(1), imageAlt: body.name });
       if (body.priceFrom !== null) body.priceBasis = "PER_NIGHT";
+      if (district) body.destinationId = district;
       await api.post("/admin/stays", body);
     },
     onSuccess: () => { setV({}); setImages([]); setOk(false); },
@@ -46,11 +61,14 @@ export function AdminStays() {
     <Box>
       <Typography variant="h5" component="h1" sx={{ mb: 2 }}>Add a stay for an owner</Typography>
       <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" } }}>
-        {FIELDS.map(([k, label]) => <TextField key={k} size="small" label={label} value={v[k] ?? ""} type={NUMBERS.includes(k) ? "number" : "text"} multiline={k === "description"} onChange={(e) => setV({ ...v, [k]: e.target.value })} />)}
+        <TextField select size="small" label="District" value={district} onChange={(e) => setDistrict(e.target.value)} helperText="Chikmagalur if not chosen">
+          {districts.map((d) => <MenuItem key={d.id} value={d.id}>{d.name}</MenuItem>)}
+        </TextField>
+        {FIELDS.map(([k, label]) => <TextField key={k} size="small" label={label} value={v[k] ?? ""} type={NUMBERS.includes(k) ? "number" : "text"} multiline={k === "description" || k === "shortDescription"} helperText={MAX[k] && k.endsWith("escription") ? `${(v[k] ?? "").length}/${MAX[k]}` : HINTS[k]} slotProps={{ htmlInput: { maxLength: MAX[k] } }} onChange={(e) => setV({ ...v, [k]: e.target.value })} />)}
       </Box>
       <Box sx={{ mt: 2 }}><ImageUpload endpoint="/admin/uploads/listings" folder={folderName(v.name ?? "")} images={images} onChange={setImages} /></Box>
       <FormControlLabel sx={{ display: "block", my: 1 }} control={<Checkbox checked={ok} onChange={(e) => setOk(e.target.checked)} />} label="I have the owner’s permission to list this property and use its photos" />
-      {add.isError && <Alert severity="error" sx={{ mb: 1 }}>{toApiError(add.error).message}</Alert>}
+      {add.isError && <Alert severity="error" sx={{ mb: 1 }}>{explain(add.error)}</Alert>}
       {add.isSuccess && <Alert severity="success" sx={{ mb: 1 }}>The stay is now listed.</Alert>}
       <Button variant="contained" disabled={!ok || add.isPending} onClick={() => add.mutate()}>Add and list</Button>
 

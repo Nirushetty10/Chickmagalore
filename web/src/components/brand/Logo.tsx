@@ -2,6 +2,7 @@ import Link from "next/link";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { SERIF } from "@/theme";
+import { BRAND } from "@/lib/brand";
 
 export function MountainMark({ size = 40 }: { size?: number }) {
   return (
@@ -15,11 +16,11 @@ export function MountainMark({ size = 40 }: { size?: number }) {
 
 export function Logo({ light = false }: { light?: boolean }) {
   return (
-    <Box component={Link} href="/" aria-label="Chikmagalur: Beyond the Ordinary, home" sx={{ display: "inline-flex", alignItems: "center", gap: 1, textDecoration: "none" }}>
+    <Box component={Link} href="/" aria-label={`${BRAND.name}: ${BRAND.tagline}, home`} sx={{ display: "inline-flex", alignItems: "center", gap: 1, textDecoration: "none" }}>
       <MountainMark />
       <Box sx={{ lineHeight: 1 }}>
-        <Typography component="span" sx={{ display: "block", fontFamily: SERIF, fontWeight: 700, fontSize: 24, color: light ? "#fff" : "primary.dark", letterSpacing: "-0.01em" }}>Chikmagalur</Typography>
-        <Typography component="span" sx={{ display: "block", fontSize: 9, letterSpacing: "0.22em", color: light ? "rgba(255,255,255,.8)" : "text.secondary", mt: 0.25 }}>BEYOND THE ORDINARY</Typography>
+        <Typography component="span" sx={{ display: "block", fontFamily: SERIF, fontWeight: 700, fontSize: 24, color: light ? "#fff" : "primary.dark", letterSpacing: "-0.01em" }}>{BRAND.name}</Typography>
+        <Typography component="span" sx={{ display: "block", fontSize: 9, letterSpacing: "0.08em", textTransform: "uppercase", color: light ? "rgba(255,255,255,.8)" : "text.secondary", mt: 0.25 }}>{BRAND.tagline}</Typography>
       </Box>
     </Box>
   );

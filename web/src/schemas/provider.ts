@@ -23,6 +23,7 @@ export const PRICE_BASES = [
 export const listingFormSchema = z
   .object({
     categoryId: z.string().uuid("Choose a category"),
+    destinationId: z.string().optional(),
     name: z.string().trim().min(2, "Enter a name").max(120),
     subtype: z.string().max(60),
     shortDescription: z.string().max(200, "Keep it under 200 characters"),
@@ -56,6 +57,7 @@ export type ListingFormValues = z.infer<typeof listingFormSchema>;
 
 export const listingPayload = (v: ListingFormValues) => ({
   categoryId: v.categoryId,
+  ...(v.destinationId && { destinationId: v.destinationId }),
   name: v.name.trim(),
   subtype: nn(v.subtype),
   shortDescription: nn(v.shortDescription),

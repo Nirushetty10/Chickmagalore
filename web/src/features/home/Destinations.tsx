@@ -21,16 +21,16 @@ type Item = Pick<Place, "slug" | "name" | "overview" | "visitMinutes" | "tags" |
 
 const href = (p: Item) => `/places/${p.slug}`;
 
-export function Destinations({ places }: { places: Item[] }) {
+export function Destinations({ places, where = "Karnataka", allHref = "/places" }: { places: Item[]; where?: string; allHref?: string }) {
   return (
     <Box component="section" aria-labelledby="places-heading">
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 1, mb: 1.5 }}>
         <Box>
           <Typography variant="overline" color="primary">Top places</Typography>
           <Typography id="places-heading" variant="h4" component="h2" sx={{ fontSize: 28 }}>Popular Destinations</Typography>
-          <Typography color="text.secondary">Explore the most beautiful and unique places in Chikmagalur</Typography>
+          <Typography color="text.secondary">Explore the most beautiful and unique places in {where}</Typography>
         </Box>
-        <Button component={Link} href="/places" endIcon={<ArrowForward />}>View all places</Button>
+        <Button component={Link} href={allHref} endIcon={<ArrowForward />}>View all places</Button>
       </Box>
       {places.length === 0 ? <EmptyState title="Places are on their way" hint="Destinations appear here once added and reviewed." /> : (
         <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(4, 1fr)" } }}>

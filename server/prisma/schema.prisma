@@ -100,6 +100,7 @@ model Destination {
   // Spelling variants (e.g. "Chikmagalur" / "Chikkamagaluru") resolve to ONE record.
   aliases     DestinationAlias[]
   attractions Attraction[]
+  listings    Listing[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -277,6 +278,9 @@ model Listing {
   gallery          String[]      @default([])
   /// Set by the owner at any time; never reviewed.
   roomsAvailable   Int?
+  /// The district this listing is in.
+  destinationId    String?       @db.Uuid
+  destination      Destination?  @relation(fields: [destinationId], references: [id])
   status           ListingStatus @default(DRAFT)
   pausedAt         DateTime? // provider-controlled; a paused listing is hidden but stays APPROVED
   // Set only by an admin. Approval alone does NOT make a listing "verified".
@@ -294,6 +298,8 @@ model Listing {
   @@index([status, pausedAt])
   @@index([categoryId, status])
   @@index([businessId])
+
+  @@index([destinationId])
 }
 
 model ListingModerationEvent {

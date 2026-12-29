@@ -1,3 +1,4 @@
+import { districtName, districtPath } from "@/lib/districts";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Box from "@mui/material/Box";
@@ -18,36 +19,43 @@ import TempleHindu from "@mui/icons-material/TempleHindu";
 import Search from "@mui/icons-material/Search";
 import { MapPanel, PlaceListCard } from "@/features/home/Destinations";
 import { tryFetchContent, type Paginated, type Place } from "@/lib/content-api";
+import { districtSlug, fetchDistricts } from "@/features/listings/districts";
 import { HOME_CATEGORIES, tagLabel } from "@/lib/categories";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Places to Visit in Chikmagalur",
-  description: "Tourist attractions in and around Chikmagalur (Chikkamagaluru), Karnataka.",
-  alternates: { canonical: "/places" },
-};
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ district?: string }> }): Promise<Metadata> {
+  const { district } = await searchParams;
+  const name = districtName(district);
+  return {
+    title: `Places to visit in ${name ?? "Karnataka"}`,
+    description: `Places to visit in ${name ? `${name}, Karnataka` : "Karnataka"}. Details are indicative; confirm before you travel.`,
+    alternates: { canonical: districtPath(name ? district! : "", "places") },
+  };
+}
 
-type SP = { page?: string; q?: string; tag?: string };
+type SP = { page?: string; q?: string; tag?: string; district?: string };
 
 export default async function PlacesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
   const q = (sp.q ?? "").slice(0, 100);
   const tag = (HOME_CATEGORIES as readonly string[]).includes(sp.tag ?? "") ? sp.tag : undefined;
-  const qs = new URLSearchParams({ page: String(page), pageSize: "12", ...(q ? { q } : {}), ...(tag ? { tag } : {}) });
+  const district = districtSlug(sp.district);
+  const districts = await fetchDistricts();
+  const qs = new URLSearchParams({ page: String(page), pageSize: "12", ...(q ? { q } : {}), ...(tag ? { tag } : {}), ...(district ? { district } : {}) });
   // An API failure shows a notice instead of crashing the page. The cause is in the API server log.
   const res = await tryFetchContent<Paginated<Place>>(`/places?${qs}`);
   const data: Paginated<Place> = res ?? { items: [], page: 1, pageSize: 12, total: 0, totalPages: 1 };
-  const href = (p: number) => `/places?${new URLSearchParams({ page: String(p), ...(q ? { q } : {}), ...(tag ? { tag } : {}) })}`;
-  const tagHref = (t?: string) => `/places?${new URLSearchParams({ ...(q ? { q } : {}), ...(t ? { tag: t } : {}) })}`;
+  const href = (p: number) => `/places?${new URLSearchParams({ page: String(p), ...(q ? { q } : {}), ...(tag ? { tag } : {}), ...(district ? { district } : {}) })}`;
+  const tagHref = (t?: string) => `/places?${new URLSearchParams({ ...(q ? { q } : {}), ...(t ? { tag: t } : {}), ...(district ? { district } : {}) })}`;
 
   const items = data.items;
   const total = data.total;
 
   return (
     <>
-      <PageHero size="lg" overlap image={process.env.NEXT_PUBLIC_HERO_IMAGE_URL ?? "/design/hero.jpg"} title="Places in" accent="Chikmagalur"
+      <PageHero size="lg" overlap image={process.env.NEXT_PUBLIC_HERO_IMAGE_URL ?? "/design/hero.jpg"} title="Places in" accent={districtName(district) ?? "Karnataka"}
         subtitle="Hills, waterfalls, lakes, temples and viewpoints amidst coffee estates and misty slopes."
         aside={<HeroPoints items={[
           { icon: <Landscape />, title: "Nature", text: "Peaks and falls" },
@@ -55,7 +63,11 @@ export default async function PlacesPage({ searchParams }: { searchParams: Promi
           { icon: <TempleHindu />, title: "Heritage", text: "Temples and history" },
         ]} />} />
       <Container maxWidth={false} sx={{ px: { lg: "4.4%" }, mt: -8, position: "relative", zIndex: 1, mb: 6 }}>
-        <Box component="form" method="get" action="/places" role="search" aria-label="Search places" sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", md: "1.6fr 1fr auto" }, alignItems: "center", p: 2, bgcolor: "background.paper", borderRadius: 4, boxShadow: "0 10px 40px rgba(20,40,30,0.18)" }}>
+        <Box component="form" method="get" action="/places" role="search" aria-label="Search places" sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", md: "1fr 1.4fr 1fr auto" }, alignItems: "center", p: 2, bgcolor: "background.paper", borderRadius: 4, boxShadow: "0 10px 40px rgba(20,40,30,0.18)" }}>
+          <TextField key={`d-${district}`} select size="small" name="district" label="District" defaultValue={district} slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}>
+            <option value="">All Karnataka</option>
+            {districts.map((d) => <option key={d.slug} value={d.slug}>{d.name}</option>)}
+          </TextField>
           <TextField key={`q-${q}`} name="q" size="small" label="Search" placeholder="e.g. waterfall, hill, lake" defaultValue={q} slotProps={{ inputLabel: { shrink: true } }} />
           <TextField key={`t-${tag}`} select size="small" name="tag" label="Interest" defaultValue={tag ?? ""} slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}>
             <option value="">All interests</option>

@@ -52,7 +52,7 @@ export async function createListing(userId: string, input: ListingInput) {
   try {
     return await createWithUniqueSlug(input.name, (slug) =>
       prisma.$transaction(async (tx) => {
-        const listing = await tx.listing.create({ data: { ...input, slug, businessId: business.id } });
+        const listing = await tx.listing.create({ data: { ...input, destinationId: input.destinationId ?? (await tx.destination.findUnique({ where: { slug: "chikmagalur" } }))?.id, slug, businessId: business.id } });
         await event(tx, listing.id, userId, null, "DRAFT", "Created");
         return listing;
       }),
