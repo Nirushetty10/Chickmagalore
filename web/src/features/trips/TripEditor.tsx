@@ -20,6 +20,10 @@ import Close from "@mui/icons-material/Close";
 import { RequireRole } from "@/features/admin/RequireRole";
 import { api, toApiError } from "@/services/api";
 import { STATUS_LABEL } from "@/features/enquiries/status";
+import { PlacesMap } from "@/components/ui/PlacesMap";
+import { legText, mapPlaces, useTimeline, type TimedDay, type TimedStop } from "@/features/planner/timeline";
+import { formatVisit } from "@/lib/format";
+import { Suggestions } from "@/features/planner/Suggestions";
 import { stopHref, stopName } from "./TripDays";
 import { KIND_LABEL, quotedTotal, type TripStop, type TripView } from "./tripTypes";
 
@@ -39,6 +43,12 @@ function Editor() {
   const run = useMutation({ mutationFn: async (fn: () => Promise<unknown>) => fn(), onSuccess: refresh });
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [title, setTitle] = useState<string | null>(null);
+  const [mapDay, setMapDay] = useState(0);
+  const times = useTimeline(q.data ? {
+    start: q.data.startLat != null && q.data.startLng != null ? { lat: q.data.startLat, lng: q.data.startLng } : null,
+    startDate: q.data.startDate?.slice(0, 10) ?? null,
+    days: q.data.itinerary.map((d) => d.stops.filter(isTimed).map((s) => s.attraction!.id!)),
+  } : null);
 
   if (q.isPending) return <Container sx={{ py: 4 }}><Skeleton variant="rounded" height={260} /></Container>;
   if (q.error) return <Container maxWidth="sm" sx={{ py: 4 }}><Alert severity="error">{toApiError(q.error).message}</Alert></Container>;
@@ -58,17 +68,48 @@ function Editor() {
       {shareUrl && <Alert severity="success" sx={{ mb: 2 }}>Read-only link (shown once; anyone with it can view this itinerary): <strong>{shareUrl}</strong></Alert>}
       <Alert severity="info" sx={{ mb: 3 }}>This itinerary is a plan, not a booking. Use the enquiry form on a listing to ask providers; each reply is tracked below.</Alert>
 
-      {trip.itinerary.map((d) => (
+      {times.isError && <Alert severity="warning" sx={{ mb: 2 }}>We couldn’t calculate the times. {toApiError(times.error).message}</Alert>}
+      {trip.itinerary.some((d) => d.stops.some(isTimed)) && (
+        <Box sx={{ mb: 3 }}>
+          <Stack direction="row" flexWrap="wrap" gap={1} sx={{ mb: 1 }} role="group" aria-label="Day shown on the map">
+            {trip.itinerary.map((d, i) => <Chip key={d.id} label={`Day ${d.dayNumber} map`} clickable color={mapDay === i ? "primary" : "default"} aria-pressed={mapDay === i} onClick={() => setMapDay(i)} />)}
+          </Stack>
+          {mapPlaces(times.data?.[mapDay]).length > 0 ? <PlacesMap places={mapPlaces(times.data?.[mapDay])} numbered route height={320} /> : <Typography color="text.secondary">No mapped places on this day.</Typography>}
+        </Box>
+      )}
+
+      {trip.itinerary.map((d, dayIndex) => (
         <Box key={d.id} component="section" aria-label={`Day ${d.dayNumber}`} sx={{ p: 2, mb: 2, border: 1, borderColor: "divider", borderRadius: 2 }}>
           <Typography variant="h6" component="h2">Day {d.dayNumber}</Typography>
           {d.stops.length === 0 && <Typography color="text.secondary">Nothing planned yet.</Typography>}
           {d.stops.map((s, i) => (
-            <StopRow key={s.id} stop={s} first={i === 0} last={i === d.stops.length - 1} day={d.dayNumber} days={trip.days} busy={run.isPending}
+            <StopRow key={s.id} timed={timedFor(times.data?.[dayIndex]?.stops, d.stops, s)} stop={s} first={i === 0} last={i === d.stops.length - 1} day={d.dayNumber} days={trip.days} busy={run.isPending}
               onMove={(body) => patchStop(s.id, body)} onRemove={() => run.mutate(() => api.delete(`/trips/${id}/itinerary-stops/${s.id}`))} index={i} />
           ))}
+          <DaySummary day={times.data?.[dayIndex]} />
           <AddStop tripId={id} dayNumber={d.dayNumber} onAdded={refresh} />
         </Box>
       ))}
+
+      {trip.itinerary[mapDay] && (
+        <Box sx={{ mb: 2 }}>
+          {/* Adds to the day chosen for the map. */}
+          <Suggestions
+            day={trip.itinerary[mapDay].dayNumber}
+            busy={run.isPending}
+            onAdd={(s) => run.mutate(() => api.post(`/trips/${id}/itinerary-stops`, { dayNumber: trip.itinerary[mapDay]!.dayNumber, kind: "PLACE", attractionId: s.id }))}
+            request={{
+              interests: trip.interests ?? [],
+              children: trip.children,
+              pace: trip.pace ?? "BALANCED",
+              days: trip.days,
+              startDate: trip.startDate?.slice(0, 10) ?? null,
+              start: trip.startLat != null && trip.startLng != null ? { lat: trip.startLat, lng: trip.startLng } : null,
+              placeIds: trip.itinerary.flatMap((d) => d.stops.flatMap((s) => (s.attraction?.id ? [s.attraction.id] : []))),
+            }}
+          />
+        </Box>
+      )}
 
       <Typography variant="h6" component="h2" sx={{ mt: 3 }}>Enquiries for this trip</Typography>
       {(trip.enquiries ?? []).length === 0 && <Typography color="text.secondary">None yet. Send an enquiry from a listing while signed in to see it here.</Typography>}
@@ -83,14 +124,35 @@ function Editor() {
   );
 }
 
-function StopRow({ stop, index, first, last, day, days, busy, onMove, onRemove }: { stop: TripStop; index: number; first: boolean; last: boolean; day: number; days: number; busy: boolean; onMove: (b: object) => void; onRemove: () => void }) {
+const isTimed = (s: TripStop) => s.kind === "PLACE" && s.available && !!s.attraction?.id;
+/** Times cover places only, in order. Matched by id so a stale answer is never shown on the wrong row. */
+function timedFor(timed: TimedStop[] | undefined, stops: TripStop[], stop: TripStop) {
+  if (!isTimed(stop)) return undefined;
+  const t = timed?.[stops.filter(isTimed).indexOf(stop)];
+  return t?.placeId === stop.attraction!.id ? t : undefined;
+}
+
+function DaySummary({ day }: { day?: TimedDay }) {
+  if (!day) return null;
+  return (
+    <Box sx={{ mt: 1 }}>
+      {day.home && <Typography variant="body2" color="text.secondary">Drive back to your start: {[legText(day.home), `arrive ${day.home.arrival}`].filter(Boolean).join(" · ")}</Typography>}
+      {day.warnings.map((w) => <Alert key={w} severity="warning" sx={{ mt: 1 }}>{w}</Alert>)}
+      {day.stay && <Typography variant="body2" sx={{ mt: 1 }}>Suggested stay for the night: <Link href={`/listings/${day.stay.slug}`}>{day.stay.name}</Link>{legText(day.stay) && ` · ${legText(day.stay)}`}</Typography>}
+    </Box>
+  );
+}
+
+function StopRow({ timed, stop, index, first, last, day, days, busy, onMove, onRemove }: { timed?: TimedStop; stop: TripStop; index: number; first: boolean; last: boolean; day: number; days: number; busy: boolean; onMove: (b: object) => void; onRemove: () => void }) {
   const href = stopHref(stop);
   return (
-    <Stack direction="row" alignItems="center" spacing={0.5} sx={{ py: 0.5, opacity: stop.available ? 1 : 0.6 }}>
+    <Stack direction="row" alignItems="center" flexWrap="wrap" gap={0.5} sx={{ py: 0.5, opacity: stop.available ? 1 : 0.6 }}>
       <Chip size="small" label={KIND_LABEL[stop.kind]} />
-      <Box sx={{ flex: 1, minWidth: 0 }}>
+      <Box sx={{ flex: 1, minWidth: 180 }}>
         {href && stop.available ? <Link href={href}>{stopName(stop)}</Link> : <span>{stopName(stop)}</span>}
         {!stop.available && <Typography variant="caption" color="error" sx={{ ml: 1 }}>No longer available</Typography>}
+        {timed && <Typography variant="body2" color="text.secondary">{[legText(timed), `Arrive ${timed.arrival}`, timed.visitMinutes && `${formatVisit(timed.visitMinutes)}${timed.assumedVisit ? " (assumed)" : ""}`].filter(Boolean).join(" · ")}</Typography>}
+        {timed?.warnings.map((w) => <Typography key={w} variant="body2" sx={{ color: "warning.dark" }}>Warning: {w}</Typography>)}
       </Box>
       <IconButton size="small" aria-label={`Move ${stopName(stop)} up`} disabled={busy || first} onClick={() => onMove({ position: index - 1 })}><ArrowUpward fontSize="small" /></IconButton>
       <IconButton size="small" aria-label={`Move ${stopName(stop)} down`} disabled={busy || last} onClick={() => onMove({ position: index + 1 })}><ArrowDownward fontSize="small" /></IconButton>

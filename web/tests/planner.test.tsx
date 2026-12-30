@@ -107,7 +107,7 @@ describe("defaultsFromParams", () => {
 });
 
 describe("Planner", () => {
-  beforeEach(() => { net.calls = []; query.value = ""; push.mockClear(); auth.user = null; sessionStorage.clear(); net.impl = async (m) => (m === "post" ? { data: plan } : { data: {} }); });
+  beforeEach(() => { net.calls = []; query.value = ""; push.mockClear(); auth.user = null; sessionStorage.clear(); net.impl = async (m, path) => (path === "/trip-planner/timeline" ? { data: { days: [] } } : m === "post" ? { data: plan } : { data: {} }); });
 
   it("generates a plan without an account and offers sign-in to save (stashing the plan)", async () => {
     renderPlanner();
@@ -122,7 +122,7 @@ describe("Planner", () => {
 
   it("saves the trip for a signed-in user and opens it", async () => {
     auth.user = { id: "u1", roles: ["TRAVELER"] };
-    net.impl = async (m, path) => ({ data: m === "post" && path === "/trips" ? { id: "trip-9" } : plan });
+    net.impl = async (m, path) => ({ data: m === "post" && path === "/trips" ? { id: "trip-9" } : path === "/trip-planner/timeline" ? { days: [] } : plan });
     renderPlanner();
     await userEvent.click(screen.getByRole("button", { name: "Generate Itinerary" }));
     await userEvent.click(await screen.findByRole("button", { name: "Save this trip" }));

@@ -26,7 +26,7 @@ const stopData = (s: StopInput, position: number) => ({ position, kind: s.kind, 
 
 const stopSelect = {
   id: true, position: true, kind: true, note: true,
-  attraction: { select: { slug: true, name: true, area: true, visitMinutes: true, accessNote: true, status: true } },
+  attraction: { select: { id: true, slug: true, name: true, area: true, visitMinutes: true, accessNote: true, status: true } },
   listing: { select: { slug: true, name: true, area: true, priceFrom: true, priceBasis: true, currency: true, status: true, pausedAt: true, category: { select: { slug: true } } } },
 } as const;
 
@@ -121,7 +121,7 @@ export async function duplicateTrip(userId: string, id: string) {
   // Enquiries are not copied: they belong to the original trip.
   return prisma.trip.create({
     data: {
-      userId, title: `Copy of ${src.title}`.slice(0, 120), startDate: src.startDate, days: src.days, adults: src.adults, children: src.children, startLocation: src.startLocation, budget: src.budget,
+      userId, title: `Copy of ${src.title}`.slice(0, 120), startDate: src.startDate, days: src.days, adults: src.adults, children: src.children, startLocation: src.startLocation, startLat: src.startLat, startLng: src.startLng, budget: src.budget,
       travelStyle: src.travelStyle, pace: src.pace, interests: src.interests, accommodationType: src.accommodationType, transportPreference: src.transportPreference,
       itinerary: { create: src.itinerary.map((d) => ({ dayNumber: d.dayNumber, stops: { create: d.stops.map((s) => ({ position: s.position, kind: s.kind, attractionId: s.attractionId, listingId: s.listingId, note: s.note })) } })) },
     },

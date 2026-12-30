@@ -43,11 +43,39 @@ const STOP_REF_MESSAGE = "A place needs attractionId; a stay, transport or activ
 const stop = z.object(stopShape).strict().refine(stopRefOk, STOP_REF_MESSAGE);
 export type StopInput = z.infer<typeof stop>;
 
+const point = { lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) };
+/** A visitor's own day-by-day order, to be re-timed. Stores nothing. */
+export const timelineBody = z
+  .object({
+    start: z.object(point).strict().nullable().default(null),
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => !Number.isNaN(Date.parse(v)), "Enter a valid date").nullable().default(null),
+    days: z.array(z.array(z.string().uuid()).max(MAX_STOPS_PER_DAY)).min(1).max(MAX_DAYS),
+  })
+  .strict();
+export type TimelineBody = z.infer<typeof timelineBody>;
+
+export const suggestBody = z
+  .object({
+    interests: prefs.interests,
+    children: z.number().int().min(0).max(20).default(0),
+    pace: prefs.pace,
+    days: prefs.days,
+    startDate: timelineBody.shape.startDate,
+    start: timelineBody.shape.start,
+    placeIds: z.array(z.string().uuid()).max(MAX_DAYS * MAX_STOPS_PER_DAY).default([]),
+    districts: z.array(z.string().regex(/^[a-z-]{2,60}$/)).max(5).default([]),
+  })
+  .strict();
+export type SuggestBody = z.infer<typeof suggestBody>;
+
+const startPoint = { startLat: point.lat.nullable().default(null), startLng: point.lng.nullable().default(null) };
+
 export const tripCreate = z
   .object({
     title: z.string().trim().min(1).max(120),
     startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
     ...prefs,
+    ...startPoint,
     itinerary: z
       .array(z.object({ dayNumber: z.number().int().min(1).max(MAX_DAYS), stops: z.array(stop).max(MAX_STOPS_PER_DAY) }).strict())
       .max(MAX_DAYS),
@@ -65,6 +93,7 @@ export const tripPatch = z
     title: z.string().trim().min(1).max(120),
     startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
     ...prefs,
+    ...startPoint,
   })
   .partial()
   .strict();

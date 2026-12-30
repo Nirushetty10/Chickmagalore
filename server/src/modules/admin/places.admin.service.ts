@@ -65,4 +65,3 @@ export async function updatePlace(actorId: string, id: string, patch: Patch) {
   }
 }
 
-const num = (d: { toNumber(): number } | null) => (d === null ? null : d.toNumber());

@@ -3,7 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
-import { readPicked } from "@/features/plan/selection";
+import { readPicked, togglePicked } from "@/features/plan/selection";
+import { START_POINTS } from "@/lib/start-points";
+import { readyToPlan, type ReadyPlan } from "./ready";
 import { StartFields } from "./StartFields";
 import { DISTRICTS } from "@/lib/districts";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -31,6 +33,8 @@ import { PageHero } from "@/components/ui/PageHero";
 import { HeroPoints } from "@/components/ui/SidePanels";
 import { tagLabel } from "@/lib/categories";
 import { PlanView } from "./PlanView";
+import { moveItem, useTimeline } from "./timeline";
+import { Suggestions, type Suggestion } from "./Suggestions";
 import { planToTripPayload, stashPlan, takeStashedPlan } from "./saveTrip";
 import type { Plan } from "./types";
 
@@ -40,7 +44,9 @@ const DEFAULTS_BASE: PlannerFormValues = { days: "2", adults: "2", children: "0"
 export function defaultsFromParams(sp: { get(k: string): string | null }): PlannerFormValues {
   const int = (k: string, min: number, max: number, fallback: string) => { const v = sp.get(k); return v && /^\d+$/.test(v) && Number(v) >= min && Number(v) <= max ? v : fallback; };
   const wanted = (sp.get("interests") ?? "").split(",").filter(Boolean);
-  return { ...DEFAULTS_BASE, days: int("days", 1, 14, DEFAULTS_BASE.days), adults: int("adults", 1, 20, DEFAULTS_BASE.adults), interests: INTERESTS.filter((i) => wanted.includes(i)) };
+  const start = START_POINTS.find((c) => c.name === sp.get("from"));
+  const date = sp.get("date") ?? "";
+  return { ...DEFAULTS_BASE, children: int("children", 0, 20, DEFAULTS_BASE.children), ...(start && { startLocation: start.name, startLat: String(start.lat), startLng: String(start.lng) }), ...(/^\d{4}-\d{2}-\d{2}$/.test(date) && { startDate: date }), days: int("days", 1, 14, DEFAULTS_BASE.days), adults: int("adults", 1, 20, DEFAULTS_BASE.adults), interests: INTERESTS.filter((i) => wanted.includes(i)) };
 }
 
 export function Planner() {
@@ -58,8 +64,31 @@ export function Planner() {
       const prefs = plannerPayload(v);
       return { prefs, plan: (await api.post<Plan>("/trip-planner/generate", readPicked().length ? { ...prefs, placeIds: readPicked().map((p) => p.id) } : prefs)).data };
     },
-    onSuccess: setResult,
+    onSuccess: (r) => { setResult(r); setEdited(false); },
   });
+  // True once the visitor changes the order: the generator's general warnings may no longer hold.
+  const [edited, setEdited] = useState(false);
+  const times = useTimeline(result && {
+    start: result.prefs.start ? { lat: result.prefs.start.lat, lng: result.prefs.start.lng } : null,
+    startDate: result.prefs.startDate ?? null,
+    days: result.plan.days.map((d) => d.stops.map((s) => s.place.id)),
+  });
+  const move = (day: number, index: number, to: { day: number; index?: number } | null) => {
+    if (!result) return;
+    const removed = result.plan.days[day]!.stops[index]!.place;
+    // A removed place also leaves "my plan", so generating again does not bring it back.
+    if (!to && readPicked().some((p) => p.id === removed.id)) togglePicked(removed);
+    const stops = moveItem(result.plan.days.map((d) => d.stops), day, index, to);
+    setResult({ ...result, plan: { ...result.plan, days: result.plan.days.map((d, i) => ({ ...d, stops: stops[i]! })) } });
+    setEdited(true);
+  };
+  const addSuggestion = (day: number, s: Suggestion) => {
+    if (!result) return;
+    if (!readPicked().some((p) => p.id === s.id)) togglePicked(s);
+    const added = { place: s, distanceFromPreviousKm: null };
+    setResult({ ...result, plan: { ...result.plan, days: result.plan.days.map((d, i) => (i === day ? { ...d, stops: [...d.stops, added] } : d)), unplaced: result.plan.unplaced?.filter((u) => u.id !== s.id) } });
+    setEdited(true);
+  };
   const save = useMutation({
     mutationFn: async () => (await api.post<{ id: string }>("/trips", planToTripPayload(result!.prefs, result!.plan))).data,
     onSuccess: (t) => router.push(`/my-trips/${t.id}`),
@@ -70,7 +99,13 @@ export function Planner() {
     if (started.current) return;
     started.current = true;
     const stashed = takeStashedPlan();
+    const ready = sp.get("ready");
     if (stashed) setResult(stashed);
+    else if (ready) void api.get<{ items: ReadyPlan[] }>("/ready-plans").then(({ data }) => {
+      const found = data.items.find((r) => r.id === ready);
+      if (!found) return;
+      setResult({ prefs: plannerPayload({ ...defaults, days: String(found.days) }), plan: readyToPlan(found) });
+    }).catch(() => {});
     else if (sp.get("autostart") === "1") void handleSubmit((v) => generate.mutate(v))();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -150,8 +185,29 @@ export function Planner() {
         {result && (
           <Box sx={{ mt: 5 }} aria-live="polite">
             <Typography variant="h4" component="h2" sx={{ mb: 2 }}>Your suggested itinerary</Typography>
+            {times.isError && <Alert severity="warning" sx={{ mb: 2 }}>We couldn’t recalculate the times. {toApiError(times.error).message}</Alert>}
             <PlanView
-              plan={result.plan}
+              plan={edited ? { ...result.plan, warnings: [] } : result.plan}
+              timeline={times.data}
+              onMove={move}
+              extra={(day) => (
+                <Suggestions
+                  day={day + 1}
+                  busy={result.plan.days[day]!.stops.length >= 12}
+                  onAdd={(s) => addSuggestion(day, s)}
+                  request={{
+                    interests: result.prefs.interests,
+                    children: result.prefs.children,
+                    pace: result.prefs.pace,
+                    days: result.prefs.days,
+                    startDate: result.prefs.startDate ?? null,
+                    start: result.prefs.start ? { lat: result.prefs.start.lat, lng: result.prefs.start.lng } : null,
+                    // Added places that did not fit count as added too; the last scheduled stop stays last.
+                    placeIds: [...(result.plan.unplaced ?? []).map((u) => u.id), ...result.plan.days.flatMap((d) => d.stops.map((s) => s.place.id))],
+                    ...(result.prefs.districts && { districts: result.prefs.districts }),
+                  }}
+                />
+              )}
               actions={
                 <Stack spacing={1}>
                   {save.isError && <Alert severity="error">{toApiError(save.error).message}</Alert>}

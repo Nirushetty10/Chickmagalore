@@ -11,6 +11,8 @@ import * as moderation from "../listings/moderation.service.js";
 import { adminListingQuery, moderationBody, verificationBody } from "../listings/listing.schemas.js";
 import { parse } from "../../utils/parse.js";
 import { adminStaysRouter } from "../listings/adminStays.js";
+import { listOwnForReady, setReady } from "../trip-planner/ready.service.js";
+import { z } from "zod";
 import { uploadsRouter } from "./uploads.js";
 
 const id = (req: Request) => parse(idParam, req.params.id);
@@ -41,6 +43,9 @@ export function createAdminRouter() {
   r.get("/listings/:id", asyncHandler(async (req, res) => { res.json(await moderation.getForModeration(id(req))); }));
   r.post("/listings/:id/moderation", asyncHandler(async (req, res) => { res.json(await moderation.decide(actor(req), id(req), parse(moderationBody, req.body))); }));
   r.patch("/listings/:id/verification", asyncHandler(async (req, res) => { res.json(await moderation.setVerified(actor(req), id(req), parse(verificationBody, req.body).verified)); }));
+
+  r.get("/ready-plans", asyncHandler(async (req, res) => { res.json({ items: await listOwnForReady(actor(req)) }); }));
+  r.put("/ready-plans/:id", asyncHandler(async (req, res) => { await setReady(actor(req), id(req), parse(z.object({ featured: z.boolean() }).strict(), req.body).featured); res.status(204).end(); }));
 
   r.get("/authors", asyncHandler(async (_req, res) => { res.json({ items: await guides.listAuthors() }); }));
   r.post("/authors", asyncHandler(async (req, res) => { res.status(201).json(await guides.createAuthor(actor(req), parse(authorCreate, req.body))); }));

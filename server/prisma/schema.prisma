@@ -477,6 +477,10 @@ model Trip {
   adults              Int         @default(2)
   children            Int         @default(0)
   startLocation       String?
+  startLat            Float?
+  startLng            Float?
+  /// Set by an admin to show their own trip as a ready-made plan.
+  featuredAt          DateTime?
   budget              Decimal?    @db.Decimal(12, 2)
   travelStyle         TravelStyle @default(COMFORTABLE)
   pace                Pace        @default(BALANCED)

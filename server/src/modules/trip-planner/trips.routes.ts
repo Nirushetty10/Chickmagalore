@@ -6,8 +6,11 @@ import { AppError } from "../../utils/AppError.js";
 import { parse } from "../../utils/parse.js";
 import { requireAuth } from "../../middleware/auth.js";
 import { idParam } from "../admin/admin.schemas.js";
-import { favoriteBody, generateBody, shareBody, stopAdd, stopPatch, tripCreate, tripPatch } from "./trips.schemas.js";
+import { favoriteBody, generateBody, shareBody, stopAdd, stopPatch, suggestBody, timelineBody, tripCreate, tripPatch } from "./trips.schemas.js";
 import { generate } from "./planner.service.js";
+import { timeline } from "./timeline.js";
+import { suggest } from "./suggest.service.js";
+import { listReadyPlans } from "./ready.service.js";
 import * as trips from "./trips.service.js";
 
 const limiter = (limit: number, windowMs: number) =>
@@ -17,6 +20,9 @@ const limiter = (limit: number, windowMs: number) =>
 export function createPlannerRouter() {
   const r = Router();
   r.post("/trip-planner/generate", limiter(60, 60 * 60 * 1000), asyncHandler(async (req, res) => { res.json(await generate(parse(generateBody, req.body))); }));
+  r.post("/trip-planner/timeline", limiter(600, 60 * 60 * 1000), asyncHandler(async (req, res) => { res.json(await timeline(parse(timelineBody, req.body))); }));
+  r.post("/trip-planner/suggestions", limiter(600, 60 * 60 * 1000), asyncHandler(async (req, res) => { res.json(await suggest(parse(suggestBody, req.body))); }));
+  r.get("/ready-plans", limiter(300, 60 * 1000), asyncHandler(async (_req, res) => { res.json({ items: await listReadyPlans() }); }));
   r.get("/shared-trips/:token", limiter(120, 60 * 1000), asyncHandler(async (req, res) => {
     const token = String(req.params.token);
     if (token.length > 200) throw AppError.notFound("This shared trip is not available");

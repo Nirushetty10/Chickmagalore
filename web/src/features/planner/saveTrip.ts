@@ -14,9 +14,9 @@ export function planToTripPayload(prefs: PlannerPayload, plan: Plan, title?: str
     ],
   }));
   // `districts` guides generation only; the trip endpoint does not accept it.
-  const { districts: _chosen, start: _start, ...saved } = prefs;
+  const { districts: _chosen, start, ...saved } = prefs;
   const where = plan.districts?.join(" & ") || "Karnataka";
-  return { title: title ?? `${prefs.days}-day ${where} trip`.slice(0, 120), ...saved, startDate: saved.startDate ?? null, itinerary };
+  return { title: title ?? `${prefs.days}-day ${where} trip`.slice(0, 120), ...saved, startDate: saved.startDate ?? null, startLat: start?.lat ?? null, startLng: start?.lng ?? null, itinerary };
 }
 
 const KEY = "pendingPlan";

@@ -11,6 +11,7 @@ const TABS = [
   { label: "Guides", href: "/admin/guides" },
   { label: "Listings", href: "/admin/listings" },
   { label: "Add stays", href: "/admin/stays" },
+  { label: "Ready plans", href: "/admin/ready-plans" },
   { label: "Audit log", href: "/admin/audit-logs" },
 ];
 

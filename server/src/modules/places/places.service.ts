@@ -2,7 +2,6 @@ import { roadDistances } from "../distance/index.js";
 import { haversineKm } from "../trip-planner/planner.js";
 import { PublicationStatus, ContentKind, type Prisma } from "@prisma/client";
 import { prisma } from "../../database/prisma.js";
-import { haversineKm } from "../trip-planner/planner.js";
 import { listingCardSelect } from "../listings/public.service.js";
 import { AppError } from "../../utils/AppError.js";
 import { paginated, type Pagination } from "../../utils/pagination.js";

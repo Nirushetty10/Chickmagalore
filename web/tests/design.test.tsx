@@ -86,8 +86,8 @@ describe("home search card", () => {
 
   it("hands the planner choices to /plan-your-trip and starts it", async () => {
     wrap(<SearchCard />);
-    await userEvent.click(screen.getByRole("button", { name: /Generate Itinerary/ }));
-    expect(push).toHaveBeenCalledWith("/plan-your-trip?days=3&adults=2&autostart=1");
+    await userEvent.click(screen.getByRole("button", { name: /Show my weekend/ }));
+    expect(push).toHaveBeenCalledWith("/plan-your-trip?days=2&adults=2&children=0&autostart=1");
   });
   it("is honest that the planner is rule-based, not AI", () => {
     wrap(<SearchCard />);

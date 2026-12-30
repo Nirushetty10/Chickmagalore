@@ -16,8 +16,7 @@ import PlaceOutlined from "@mui/icons-material/PlaceOutlined";
 import Hotel from "@mui/icons-material/Hotel";
 import DirectionsCar from "@mui/icons-material/DirectionsCar";
 import Group from "@mui/icons-material/GroupOutlined";
-import { INTERESTS } from "@/schemas/admin";
-import { tagLabel } from "@/lib/categories";
+import { START_POINTS } from "@/lib/start-points";
 
 type TabKey = "planner" | "places" | "stays" | "transport" | "guides";
 const ICONS = { planner: <Route />, places: <PlaceOutlined />, stays: <Hotel />, transport: <DirectionsCar />, guides: <Group /> };
@@ -28,25 +27,25 @@ const TABS: { key: TabKey; label: string; href?: string; placeholder?: string }[
   { key: "transport", label: "Transport", href: "/transport", placeholder: "Search taxis, rentals, transfers" },
 ];
 
-/** Small caption above a field, as in the design. */
-function Labelled({ text, children }: { text: string; children: React.ReactNode }) {
-  return <Box><Typography variant="caption" color="text.secondary" display="block" aria-hidden>{text}</Typography>{children}</Box>;
-}
+const WHO: Record<string, { adults: string; children: string }> = {
+  Solo: { adults: "1", children: "0" }, Couple: { adults: "2", children: "0" }, Family: { adults: "2", children: "2" }, Friends: { adults: "4", children: "0" },
+};
 
 /** Home-page search. The planner tab hands off to /plan-your-trip, which builds the itinerary there. */
 export function SearchCard() {
   const router = useRouter();
   const [tab, setTab] = useState<TabKey>("planner");
-  const [days, setDays] = useState("3");
-  const [adults, setAdults] = useState("2");
-  const [interests, setInterests] = useState<string[]>([]);
+  const [from, setFrom] = useState("");
+  const [date, setDate] = useState("");
+  const [who, setWho] = useState("Couple");
   const [q, setQ] = useState("");
   const current = TABS.find((t) => t.key === tab)!;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (tab === "planner") {
-      const params = new URLSearchParams({ days, adults, autostart: "1", ...(interests.length ? { interests: interests.join(",") } : {}) });
+      const start = START_POINTS.find((c) => c.name === from);
+      const params = new URLSearchParams({ days: "2", ...WHO[who], ...(start && { from: start.name }), ...(date && { date }), autostart: "1" });
       router.push(`/plan-your-trip?${params}`);
     } else {
       router.push(q.trim() ? `${current.href}?q=${encodeURIComponent(q.trim())}` : current.href!);
@@ -59,19 +58,18 @@ export function SearchCard() {
         {TABS.map((t) => <Tab key={t.key} value={t.key} label={t.label} icon={ICONS[t.key]} iconPosition="start" sx={{ minHeight: 40, py: 0 }} />)}
       </Tabs>
       {tab === "planner" ? (
-        <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", md: "1fr 1fr 1.4fr 240px" }, alignItems: "start", pt: 0.75 }}>
-          <Labelled text="Trip duration"><TextField select size="small" fullWidth hiddenLabel slotProps={{ select: { SelectDisplayProps: { "aria-label": "Trip duration" } } }} value={days} onChange={(e) => setDays(e.target.value)}>
-            {Array.from({ length: 14 }, (_, i) => <MenuItem key={i} value={String(i + 1)}>{i + 1} {i === 0 ? "Day" : "Days"}</MenuItem>)}
-          </TextField></Labelled>
-          <Labelled text="Travelers"><TextField select size="small" fullWidth hiddenLabel slotProps={{ select: { SelectDisplayProps: { "aria-label": "Travelers" } } }} value={adults} onChange={(e) => setAdults(e.target.value)}>
-            {Array.from({ length: 10 }, (_, i) => <MenuItem key={i} value={String(i + 1)}>{i + 1} {i === 0 ? "Adult" : "Adults"}</MenuItem>)}
-          </TextField></Labelled>
-          <Labelled text="Interests"><TextField select size="small" fullWidth hiddenLabel value={interests} slotProps={{ select: { SelectDisplayProps: { "aria-label": "Interests" }, multiple: true, displayEmpty: true, renderValue: (v) => ((v as string[]).length ? (v as string[]).map(tagLabel).join(", ") : "Any interest") } }} onChange={(e) => setInterests(typeof e.target.value === "string" ? e.target.value.split(",") : e.target.value)}>
-            {INTERESTS.map((i) => <MenuItem key={i} value={i}>{tagLabel(i)}</MenuItem>)}
-          </TextField></Labelled>
-          <Box sx={{ pt: { md: 2.25 } }}>
-            <Button type="submit" variant="contained" size="large" startIcon={<AutoAwesome />} endIcon={<ArrowForward />} sx={{ height: 40, borderRadius: 99, width: "100%", whiteSpace: "nowrap" }}>Generate Itinerary</Button>
-            <Typography variant="caption" color="text.secondary" display="block" textAlign="center" sx={{ fontSize: 11 }}>Rule-based itinerary, local data</Typography>
+        <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", md: "1fr 1fr 1fr 240px" }, alignItems: "start", pt: 1.5 }}>
+          <TextField select size="small" label="From" value={from} onChange={(e) => setFrom(e.target.value)}>
+            <MenuItem value="">Not chosen</MenuItem>
+            {START_POINTS.map((c) => <MenuItem key={c.name} value={c.name}>{c.name}</MenuItem>)}
+          </TextField>
+          <TextField type="date" size="small" label="When" value={date} onChange={(e) => setDate(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+          <TextField select size="small" label="Who" value={who} onChange={(e) => setWho(e.target.value)}>
+            {Object.keys(WHO).map((w) => <MenuItem key={w} value={w}>{w}</MenuItem>)}
+          </TextField>
+          <Box>
+            <Button type="submit" variant="contained" size="large" startIcon={<AutoAwesome />} endIcon={<ArrowForward />} sx={{ height: 40, borderRadius: 99, width: "100%", whiteSpace: "nowrap" }}>Show my weekend</Button>
+            <Typography variant="caption" color="text.secondary" display="block" textAlign="center" sx={{ fontSize: 11 }}>Rule-based itinerary, 2 days to start</Typography>
           </Box>
         </Box>
       ) : (

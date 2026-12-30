@@ -10,6 +10,9 @@ import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
 import { formatIndicativePrice } from "@/lib/price";
 import { formatVisit, inr } from "@/lib/format";
+import Button from "@mui/material/Button";
+import { PlacesMap } from "@/components/ui/PlacesMap";
+import { legText, mapPlaces, type TimedDay } from "./timeline";
 import type { Plan, ServiceLite } from "./types";
 
 const CARD = { p: 2.5, bgcolor: "background.paper", borderRadius: 4, boxShadow: "0 2px 14px rgba(28,40,34,0.08)" } as const;
@@ -26,10 +29,21 @@ function Service({ s }: { s: ServiceLite }) {
 }
 
 /** Day tabs on the left, trip summary and estimate on the right. `actions` is the save/sign-in area. */
-export function PlanView({ plan, actions }: { plan: Plan; actions?: React.ReactNode }) {
+export function PlanView({ plan, actions, timeline, onMove, extra }: {
+  plan: Plan;
+  actions?: React.ReactNode;
+  /** Recalculated times for the current order. */
+  timeline?: TimedDay[];
+  /** Shown under the day being viewed (its index). */
+  extra?: (day: number) => React.ReactNode;
+  /** Without it the plan is read-only. `to` null removes the stop. */
+  onMove?: (day: number, index: number, to: { day: number; index?: number } | null) => void;
+}) {
   const [day, setDay] = useState(0);
   const { estimate } = plan;
-  const d = plan.days[Math.min(day, plan.days.length - 1)]!;
+  const current = Math.min(day, plan.days.length - 1);
+  const d = plan.days[current]!;
+  const timed = timeline?.[current];
   const placeCount = plan.days.reduce((n, x) => n + x.stops.length, 0);
   const activityCount = plan.days.reduce((n, x) => n + x.activities.length, 0);
 
@@ -50,18 +64,37 @@ export function PlanView({ plan, actions }: { plan: Plan; actions?: React.ReactN
           <Box component="section" aria-label={`Day ${d.dayNumber}`} sx={CARD}>
             <Typography variant="h5" component="h3" sx={{ mb: 1 }}>Day {d.dayNumber}</Typography>
             {d.stops.length === 0 && <Typography color="text.secondary">Nothing scheduled: a free day.</Typography>}
-            {d.stops.map((s, i) => (
+            {d.stops.map((s, i) => {
+              // Matched by id, so times from the previous order are never shown against the wrong place.
+              const t = timed?.stops[i]?.placeId === s.place.id ? timed.stops[i] : undefined;
+              const leg = t ? legText(t) : s.distanceFromPreviousKm === null ? "" : s.driveMinutes != null ? `${s.distanceFromPreviousKm} km · ${s.driveMinutes} min drive` : `≈ ${s.distanceFromPreviousKm} km in a straight line`;
+              const arrival = t ? t.arrival : s.arrival;
+              return (
               <Box key={s.place.id} sx={{ display: "flex", gap: 2, py: 1.25 }}>
                 <Box aria-hidden sx={{ width: 30, height: 30, borderRadius: "50%", bgcolor: "primary.main", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, flexShrink: 0 }}>{i + 1}</Box>
                 <Box>
-                  {s.distanceFromPreviousKm !== null && <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{s.driveMinutes != null ? `${s.distanceFromPreviousKm} km · ${s.driveMinutes} min drive` : `≈ ${s.distanceFromPreviousKm} km in a straight line`}</Typography>}
+                  {leg && <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{leg}</Typography>}
                   <Typography sx={{ fontWeight: 600 }}><Link href={`/places/${s.place.slug}`}>{s.place.name}</Link></Typography>
-                  <Typography variant="body2" color="text.secondary">{[s.arrival && `Arrive ${s.arrival}`, s.place.area, s.visitMinutes ? `${formatVisit(s.visitMinutes)}${s.assumedVisit ? " (assumed)" : ""}` : s.place.visitMinutes ? `about ${formatVisit(s.place.visitMinutes)}` : "visit time not stated"].filter(Boolean).join(" · ")}</Typography>
-                  {s.place.accessNote && <Typography variant="body2" sx={{ color: "warning.dark" }}>Note: {s.place.accessNote}</Typography>}
+                  <Typography variant="body2" color="text.secondary">{[arrival && `Arrive ${arrival}`, s.place.area, s.visitMinutes ? `${formatVisit(s.visitMinutes)}${s.assumedVisit ? " (assumed)" : ""}` : s.place.visitMinutes ? `about ${formatVisit(s.place.visitMinutes)}` : "visit time not stated"].filter(Boolean).join(" · ")}</Typography>
+                  {t ? t.warnings.map((w) => <Typography key={w} variant="body2" sx={{ color: "warning.dark" }}>Warning: {w}</Typography>)
+                    : s.place.accessNote && <Typography variant="body2" sx={{ color: "warning.dark" }}>Note: {s.place.accessNote}</Typography>}
+                  {onMove && (
+                    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 0.5 }}>
+                      <Button size="small" aria-label={`Move ${s.place.name} up`} disabled={i === 0} onClick={() => onMove(current, i, { day: current, index: i - 1 })}>Up</Button>
+                      <Button size="small" aria-label={`Move ${s.place.name} down`} disabled={i === d.stops.length - 1} onClick={() => onMove(current, i, { day: current, index: i + 1 })}>Down</Button>
+                      <Button size="small" aria-label={`Move ${s.place.name} to the earlier day`} disabled={current === 0} onClick={() => onMove(current, i, { day: current - 1 })}>Earlier day</Button>
+                      <Button size="small" aria-label={`Move ${s.place.name} to the later day`} disabled={current === plan.days.length - 1} onClick={() => onMove(current, i, { day: current + 1 })}>Later day</Button>
+                      <Button size="small" color="error" aria-label={`Remove ${s.place.name}`} onClick={() => onMove(current, i, null)}>Remove</Button>
+                    </Box>
+                  )}
                 </Box>
               </Box>
-            ))}
-            {d.returnMinutes != null && <Typography variant="body2" color="text.secondary">Then drive back to your start.</Typography>}
+              );
+            })}
+            {timed?.home ? <Typography variant="body2" color="text.secondary">Drive back to your start: {[legText(timed.home), `arrive ${timed.home.arrival}`].filter(Boolean).join(" · ")}</Typography>
+              : !timed && d.returnMinutes != null && <Typography variant="body2" color="text.secondary">Then drive back to your start.</Typography>}
+            {timed?.warnings.map((w) => <Alert key={w} severity="warning" sx={{ mt: 1 }}>{w}</Alert>)}
+            {timed?.stay && <Typography variant="body2" sx={{ mt: 1.5 }}>Suggested stay for the night: <Link href={`/listings/${timed.stay.slug}`}>{timed.stay.name}</Link>{legText(timed.stay) && ` · ${legText(timed.stay)}`}</Typography>}
             {d.activities.length > 0 && (
               <Box sx={{ mt: 1.5, pt: 1.5, borderTop: 1, borderColor: "divider" }}>
                 <Typography variant="subtitle2">Guided activities nearby</Typography>
@@ -69,9 +102,11 @@ export function PlanView({ plan, actions }: { plan: Plan; actions?: React.ReactN
               </Box>
             )}
           </Box>
+          {extra?.(current)}
         </Box>
 
         <Stack spacing={3}>
+          {mapPlaces(timed).length > 0 && <PlacesMap places={mapPlaces(timed)} numbered route height={320} />}
           <Box component="section" aria-label="Trip summary" sx={CARD}>
             <Typography variant="h6" component="h3">Trip summary</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{plan.days.length} {plan.days.length === 1 ? "day" : "days"}</Typography>

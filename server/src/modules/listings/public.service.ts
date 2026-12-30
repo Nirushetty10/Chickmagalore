@@ -22,6 +22,10 @@ export interface PublicListQuery {
   area?: string;
   q?: string;
   verified?: "true";
+  district?: string;
+  subtype?: string;
+  minGuests?: number;
+  maxPrice?: number;
   sort: "newest" | "name" | "price_asc";
 }
 

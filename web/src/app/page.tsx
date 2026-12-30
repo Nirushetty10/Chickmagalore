@@ -12,7 +12,10 @@ import ArrowForward from "@mui/icons-material/ArrowForward";
 import PlayArrow from "@mui/icons-material/PlayArrow";
 import TravelExplore from "@mui/icons-material/TravelExplore";
 import { PageHero } from "@/components/ui/PageHero";
-import { Destinations, MapPanel } from "@/features/home/Destinations";
+import { Destinations } from "@/features/home/Destinations";
+import { HowItWorks, WeekendPlans } from "@/features/home/HomePlans";
+import { PlacesMap } from "@/components/ui/PlacesMap";
+import type { ReadyPlan } from "@/features/planner/ready";
 import { CategoryRow } from "@/features/home/CategoryRow";
 import { FeaturedCard } from "@/features/home/FeaturedCard";
 import { SearchCard } from "@/features/home/SearchCard";
@@ -45,6 +48,7 @@ export default async function HomePage({ searchParams }: Props) {
     tryFetchContent<Paginated<Place>>(`/places?pageSize=4${only}`),
   ]);
   const list = places?.items ?? [];
+  const ready = await tryFetchContent<{ items: ReadyPlan[] }>("/ready-plans");
   const stays = await tryFetchContent<Paginated<Listing>>(`/listings?category=stays&pageSize=4${only}`);
   return (
     <>
@@ -69,8 +73,11 @@ export default async function HomePage({ searchParams }: Props) {
         <CategoryRow />
         <Box sx={{ display: "grid", columnGap: 2, mt: { lg: -5 }, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 260px" } }}>
           <Destinations places={list} where={name ?? "Karnataka"} allHref={districtPath(district, "places")} />
-          <MapPanel places={list} />
+          <Box sx={{ mt: { xs: 2, lg: 0 } }}><PlacesMap places={list} height={300} /></Box>
         </Box>
+
+        <WeekendPlans plans={ready?.items ?? []} />
+        <HowItWorks />
 
         {!district && (
           <Box component="nav" aria-label="Districts" sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "repeat(3, 1fr)" }, mt: 3 }}>

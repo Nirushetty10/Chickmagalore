@@ -161,7 +161,7 @@ export function generatePlan(input: PlanInput, allPlaces: PlannerPlace[], allLis
   }
   const matching = eligible.filter((p) => (score.get(p.id) ?? 0) > 0).sort(byScoreThenName(score));
   if (eligible.length === 0) warnings.push("No places are published yet, so there is nothing to schedule.");
-  else if (matching.length === 0) warnings.push("None of the published places match your interests, so no places were scheduled.");
+  else if (matching.length === 0 && !input.placeIds?.length) warnings.push("None of the published places match your interests, so no places were scheduled.");
 
   const perDay = PLACES_PER_DAY[input.pace];
   const addedIds = new Set(input.placeIds ?? []);
@@ -196,6 +196,9 @@ export function generatePlan(input: PlanInput, allPlaces: PlannerPlace[], allLis
   if (scheduledSuggestions < roomFor) warnings.push(`${roomFor - scheduledSuggestions} matching place(s) did not fit in the day's hours and driving limit, and were left out.`);
 
   const placed = days.flatMap((d) => d.stops.map((s) => s.place));
+  if (input.start && placed.length === 0 && (matching.length > 0 || required.length > 0)) {
+    warnings.push(`Nothing fits within a day's hours and 4 hours of driving from ${input.start.name}. Try a closer start point or leave it unchosen.`);
+  }
   if (placed.some((p) => p.visitMinutes === null)) assumptions.push("Some places have no stored visit duration, so 60 minutes is assumed and marked.");
   if (placed.length > 1 && days.every((d) => d.stops.every((s) => s.distanceFromPreviousKm === null))) {
     warnings.push("Distances and travel times are unknown because the places have no stored coordinates.");

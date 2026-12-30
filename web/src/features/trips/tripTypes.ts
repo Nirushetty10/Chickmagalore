@@ -4,7 +4,7 @@ export interface TripStop {
   kind: "PLACE" | "STAY" | "TRANSPORT" | "ACTIVITY";
   note: string | null;
   available: boolean;
-  attraction: { slug: string; name: string; area: string | null; visitMinutes: number | null; accessNote: string | null } | null;
+  attraction: { id?: string; slug: string; name: string; area: string | null; visitMinutes: number | null; accessNote: string | null } | null;
   listing: { slug: string; name: string; area: string | null; priceFrom: string | null; priceBasis: string | null; currency: string; category: { slug: string } } | null;
 }
 export interface TripDay { id: string; dayNumber: number; stops: TripStop[] }
@@ -14,6 +14,10 @@ export interface TripView {
   title: string;
   days: number;
   startDate: string | null;
+  interests?: string[];
+  pace?: string;
+  startLat?: number | null;
+  startLng?: number | null;
   adults: number;
   children: number;
   itinerary: TripDay[];
