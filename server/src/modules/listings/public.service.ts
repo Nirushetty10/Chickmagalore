@@ -30,7 +30,8 @@ export async function listPublic(q: PublicListQuery) {
     ...publicWhere,
     ...(q.category ? { category: { slug: q.category } } : {}),
     ...(q.area ? { area: { contains: q.area, mode: "insensitive" } } : {}),
-    ...(q.district ? { destination: { slug: q.district } } : {}),
+    // Transport also matches by the districts it serves. AND keeps this apart from the keyword OR.
+    ...(q.district ? { AND: [{ OR: [{ destination: { slug: q.district } }, { servedDistricts: { has: q.district } }] }] } : {}),
     ...(q.subtype ? { subtype: { contains: q.subtype, mode: "insensitive" } } : {}),
     ...(q.minGuests ? { capacity: { gte: q.minGuests } } : {}),
     ...(q.maxPrice ? { priceFrom: { lte: q.maxPrice } } : {}),

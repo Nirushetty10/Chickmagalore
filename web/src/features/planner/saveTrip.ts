@@ -13,7 +13,10 @@ export function planToTripPayload(prefs: PlannerPayload, plan: Plan, title?: str
       ...(d.dayNumber === 1 && plan.selectedTransportId ? [{ kind: "TRANSPORT" as const, listingId: plan.selectedTransportId }] : []),
     ],
   }));
-  return { title: title ?? `${prefs.days}-day Chikmagalur trip`, startDate: null, ...prefs, itinerary };
+  // `districts` guides generation only; the trip endpoint does not accept it.
+  const { districts: _chosen, ...saved } = prefs;
+  const where = plan.districts?.join(" & ") || "Karnataka";
+  return { title: title ?? `${prefs.days}-day ${where} trip`.slice(0, 120), startDate: null, ...saved, itinerary };
 }
 
 const KEY = "pendingPlan";

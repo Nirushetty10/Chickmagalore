@@ -1,6 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { placeImages } from "@/lib/place-images";
+import { MapPinPicker } from "@/components/ui/MapPinPicker";
+import { PlaceVisitFields } from "./PlaceVisitFields";
 import { ImageUpload } from "./ImageUpload";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -31,6 +33,13 @@ interface PlaceRecord {
   tags: string[];
   accessNote: string | null;
   excludeFromPlanner: boolean;
+  openingTime?: string | null;
+  closingTime?: string | null;
+  closedDays?: string[] | null;
+  bestMonths?: number[] | null;
+  effort?: string | null;
+  familyFriendly?: boolean | null;
+  visitNote?: string | null;
   latitude: string | number | null;
   longitude: string | number | null;
   sourceNote: string | null;
@@ -38,7 +47,7 @@ interface PlaceRecord {
   status: PlaceFormValues["status"];
 }
 
-const EMPTY: PlaceFormValues = { destinationId: "", slug: "", name: "", overview: "", area: "", featured: false, imageUrl: "", gallery: [], imageAlt: "", visitMinutes: "", tags: [], accessNote: "", excludeFromPlanner: false, latitude: "", longitude: "", sourceNote: "", lastVerifiedAt: "", status: "DRAFT" };
+const EMPTY: PlaceFormValues = { openingTime: "", closingTime: "", closedDays: [], bestMonths: [], effort: "", familyFriendly: "", visitNote: "", destinationId: "", slug: "", name: "", overview: "", area: "", featured: false, imageUrl: "", gallery: [], imageAlt: "", visitMinutes: "", tags: [], accessNote: "", excludeFromPlanner: false, latitude: "", longitude: "", sourceNote: "", lastVerifiedAt: "", status: "DRAFT" };
 
 const toValues = (p: PlaceRecord): PlaceFormValues => ({
   destinationId: p.destinationId,
@@ -54,6 +63,13 @@ const toValues = (p: PlaceRecord): PlaceFormValues => ({
   tags: p.tags as PlaceFormValues["tags"],
   accessNote: p.accessNote ?? "",
   excludeFromPlanner: p.excludeFromPlanner,
+  openingTime: p.openingTime ?? "",
+  closingTime: p.closingTime ?? "",
+  closedDays: p.closedDays ?? [],
+  bestMonths: (p.bestMonths ?? []).map(String),
+  effort: p.effort ?? "",
+  familyFriendly: p.familyFriendly == null ? "" : p.familyFriendly ? "YES" : "NO",
+  visitNote: p.visitNote ?? "",
   latitude: p.latitude === null ? "" : String(Number(p.latitude)),
   longitude: p.longitude === null ? "" : String(Number(p.longitude)),
   sourceNote: p.sourceNote ?? "",
@@ -98,9 +114,13 @@ function PlaceFormBody({ id, initial }: { id?: string; initial: PlaceFormValues 
         <FormControlLabel control={<Checkbox checked={f.value} onChange={(e) => f.onChange(e.target.checked)} />} label="Feature on the home page (“Must Visit”)" />
       )} />
       <TextField label="Overview" multiline minRows={4} {...field("overview")} />
+      <MapPinPicker lat={watch("latitude")} lng={watch("longitude")} onChange={(lat, lng) => {
+        setValue("latitude", lat, { shouldDirty: true, shouldValidate: true });
+        setValue("longitude", lng, { shouldDirty: true, shouldValidate: true });
+      }} />
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-        <TextField label="Latitude" fullWidth {...field("latitude")} />
-        <TextField label="Longitude" fullWidth {...field("longitude")} />
+        <TextField slotProps={{ inputLabel: { shrink: true } }} label="Latitude" fullWidth {...field("latitude")} />
+        <TextField slotProps={{ inputLabel: { shrink: true } }} label="Longitude" fullWidth {...field("longitude")} />
       </Stack>
       <Typography variant="subtitle2" sx={{ pt: 1 }}>Trip planner</Typography>
       <TextField label="Typical visit length (minutes)" {...field("visitMinutes")} helperText={errors.visitMinutes?.message ?? "Leave blank unless sourced; the planner will not guess"} />
@@ -110,6 +130,7 @@ function PlaceFormBody({ id, initial }: { id?: string; initial: PlaceFormValues 
         </TextField>
       )} />
       <TextField label="Access note (permits, restrictions, weather)" multiline minRows={2} {...field("accessNote")} helperText={errors.accessNote?.message ?? "Only add verified information; it is shown to travelers"} />
+      <PlaceVisitFields control={control} />
       <Controller name="excludeFromPlanner" control={control} render={({ field: f }) => (
         <FormControlLabel control={<Checkbox checked={f.value} onChange={(e) => f.onChange(e.target.checked)} />} label="Never schedule this place automatically (known restriction)" />
       )} />

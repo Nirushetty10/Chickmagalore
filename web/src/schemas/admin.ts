@@ -19,6 +19,13 @@ export const placeFormSchema = z
     tags: z.array(z.enum(INTERESTS)),
     accessNote: z.string().max(500),
     excludeFromPlanner: z.boolean(),
+    openingTime: z.string().optional(),
+    closingTime: z.string().optional(),
+    closedDays: z.array(z.string()).optional(),
+    bestMonths: z.array(z.string()).optional(),
+    effort: z.string().optional(),
+    familyFriendly: z.string().optional(),
+    visitNote: z.string().max(300, "Up to 300 characters").optional(),
     latitude: z.string(),
     longitude: z.string(),
     sourceNote: z.string().max(500),
@@ -26,6 +33,8 @@ export const placeFormSchema = z
     status,
   })
   .superRefine((v, ctx) => {
+    if (v.status === "PUBLISHED" && !v.latitude.trim()) ctx.addIssue({ code: "custom", path: ["latitude"], message: "Set the location on the map before publishing" });
+    if (v.openingTime && v.closingTime && v.closingTime <= v.openingTime) ctx.addIssue({ code: "custom", path: ["closingTime"], message: "Closing time must be after opening time" });
     const lat = v.latitude.trim();
     const lng = v.longitude.trim();
     if ((lat === "") !== (lng === "")) ctx.addIssue({ code: "custom", path: ["latitude"], message: "Enter both latitude and longitude, or neither" });
@@ -55,6 +64,14 @@ export const placePayload = (v: PlaceFormValues) => ({
   tags: v.tags,
   accessNote: nn(v.accessNote),
   excludeFromPlanner: v.excludeFromPlanner,
+  // Sent only when the form holds the field, so clearing it stores "unknown" (null).
+  ...(v.openingTime !== undefined && { openingTime: v.openingTime || null }),
+  ...(v.closingTime !== undefined && { closingTime: v.closingTime || null }),
+  ...(v.closedDays && { closedDays: v.closedDays }),
+  ...(v.bestMonths && { bestMonths: v.bestMonths.map(Number).sort((a, b) => a - b) }),
+  ...(v.effort !== undefined && { effort: v.effort || null }),
+  ...(v.familyFriendly !== undefined && { familyFriendly: v.familyFriendly ? v.familyFriendly === "YES" : null }),
+  ...(v.visitNote !== undefined && { visitNote: v.visitNote.trim() || null }),
   latitude: nn(v.latitude) === null ? null : Number(v.latitude),
   longitude: nn(v.longitude) === null ? null : Number(v.longitude),
   sourceNote: nn(v.sourceNote),

@@ -1,6 +1,8 @@
 export interface PlaceLite { id: string; slug: string; name: string; area: string | null; visitMinutes: number | null; accessNote: string | null }
 export interface ServiceLite { id: string; slug: string; name: string; subtype: string | null; area: string | null; priceFrom: number | null; priceBasis: string | null; verified: boolean }
 export interface Plan {
+  /** Names of the districts the plan visits. */
+  districts?: string[];
   days: { dayNumber: number; stops: { place: PlaceLite; distanceFromPreviousKm: number | null }[]; knownMinutes: number; unknownDurationCount: number; activities: ServiceLite[] }[];
   stays: ServiceLite[];
   transport: ServiceLite[];

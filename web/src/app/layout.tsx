@@ -6,6 +6,7 @@ import CssBaseline from "@mui/material/CssBaseline";
 import Box from "@mui/material/Box";
 import { theme } from "@/theme";
 import { BRAND } from "@/lib/brand";
+import { PlanBar } from "@/features/plan/PlanButtons";
 import { QueryProvider } from "./providers";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 {children}
               </Box>
               <Footer />
+          <PlanBar />
             </Box>
             </QueryProvider>
           </ThemeProvider>

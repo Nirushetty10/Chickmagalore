@@ -55,7 +55,7 @@ describe("plannerFormSchema / payload", () => {
 describe("planToTripPayload", () => {
   it("maps places and activities per day and puts the chosen stay and vehicle on day 1", () => {
     const p = planToTripPayload(plannerPayload(form), plan);
-    expect(p.title).toBe("2-day Chikmagalur trip");
+    expect(p.title).toBe("2-day Karnataka trip");
     expect(p.itinerary[0]!.stops).toEqual([
       { kind: "PLACE", attractionId: "p1" }, { kind: "PLACE", attractionId: "p2" }, { kind: "ACTIVITY", listingId: "a1" }, { kind: "STAY", listingId: "s1" }, { kind: "TRANSPORT", listingId: "t1" },
     ]);

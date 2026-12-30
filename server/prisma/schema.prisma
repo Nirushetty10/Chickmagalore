@@ -133,6 +133,14 @@ model Attraction {
   // Planner inputs. Left empty unless sourced; the planner never guesses them.
   visitMinutes    Int?
   tags            String[]
+  // Visit details: empty means unknown, never a guess.
+  openingTime     String? // "HH:MM"
+  closingTime     String?
+  closedDays      String[]          @default([]) // MON..SUN
+  bestMonths      Int[]             @default([]) // 1..12
+  effort          String? // EASY | MODERATE | HARD
+  familyFriendly  Boolean?
+  visitNote       String? // parking or last-walk note
   accessNote      String? // shown to travelers: permits, restrictions, weather dependence (only if verified)
   excludeFromPlanner Boolean @default(false) // known restriction: never auto-schedule
   sourceNote      String?
@@ -278,6 +286,8 @@ model Listing {
   gallery          String[]      @default([])
   /// Set by the owner at any time; never reviewed.
   roomsAvailable   Int?
+  /// District slugs a transport provider covers.
+  servedDistricts  String[]      @default([])
   /// The district this listing is in.
   destinationId    String?       @db.Uuid
   destination      Destination?  @relation(fields: [destinationId], references: [id])

@@ -7,6 +7,7 @@ import PlaceOutlined from "@mui/icons-material/PlaceOutlined";
 import Typography from "@mui/material/Typography";
 import ArrowForward from "@mui/icons-material/ArrowForward";
 import Schedule from "@mui/icons-material/Schedule";
+import { AddToPlanButton } from "@/features/plan/PlanButtons";
 import { EmptyState } from "@/components/EmptyState";
 import { ImageCarousel } from "@/components/ui/ImageCarousel";
 import { placeImages } from "@/lib/place-images";
@@ -17,7 +18,7 @@ import { tagLabel } from "@/lib/categories";
 import { metaDescription } from "@/lib/seo";
 import type { Place } from "@/lib/content-api";
 
-type Item = Pick<Place, "slug" | "name" | "overview" | "visitMinutes" | "tags" | "imageUrl" | "imageAlt" | "latitude" | "longitude" | "area" | "gallery">;
+type Item = Pick<Place, "slug" | "name" | "overview" | "visitMinutes" | "tags" | "imageUrl" | "imageAlt" | "latitude" | "longitude" | "area" | "gallery"> & { id?: string };
 
 const href = (p: Item) => `/places/${p.slug}`;
 
@@ -47,6 +48,7 @@ export function Destinations({ places, where = "Karnataka", allHref = "/places" 
                   </Box>
                 </Box>
               </Link>
+              {p.id && <Box sx={{ px: 1.5, pb: 1.5 }}><AddToPlanButton place={{ id: p.id, slug: p.slug, name: p.name }} /></Box>}
               <Box sx={{ position: "absolute", top: 8, right: 8 }}><FavoriteButton variant="icon" attractionSlug={p.slug} label={p.name} redirectTo={href(p)} /></Box>
             </Card>
           ))}
@@ -80,14 +82,14 @@ export function MapPanel({ places, flush = false, base = "/places" }: { places: 
 }
 
 /** Listing card in the Stays design style: photo, title, area, summary and tag chips. */
-export function PlaceListCard({ place: p }: { place: Item & { featured?: boolean } }) {
+export function PlaceListCard({ place: p }: { place: Item & { featured?: boolean; id?: string; destination?: { name: string } | null } }) {
   return (
     <Card sx={{ position: "relative" }}>
       <Link href={href(p)} style={{ color: "inherit", textDecoration: "none" }}>
         <ImageCarousel images={placeImages(p)} alt={p.imageAlt ?? p.name} height={{ xs: 160, md: 180 }} />
         <Box sx={{ p: 1.75 }}>
           <Typography variant="h6" component="h2" sx={{ fontSize: 19 }}>{p.name}</Typography>
-          {p.area && <Typography variant="body2" color="text.secondary"><PlaceOutlined sx={{ fontSize: 16, mr: 0.5, verticalAlign: "text-bottom" }} />{p.area}</Typography>}
+          {(p.area || p.destination) && <Typography variant="body2" color="text.secondary"><PlaceOutlined sx={{ fontSize: 16, mr: 0.5, verticalAlign: "text-bottom" }} />{[p.area, p.destination?.name].filter(Boolean).join(", ")}</Typography>}
           <Typography variant="body2" color="text.secondary" sx={{ my: 0.75 }}>{metaDescription(p.overview, 100)}</Typography>
           <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap" }}>
             {p.visitMinutes && <Chip size="small" icon={<Schedule />} label={formatVisit(p.visitMinutes)} />}
@@ -95,6 +97,7 @@ export function PlaceListCard({ place: p }: { place: Item & { featured?: boolean
           </Box>
         </Box>
       </Link>
+      {p.id && <Box sx={{ px: 1.75, pb: 1.5 }}><AddToPlanButton place={{ id: p.id, slug: p.slug, name: p.name }} /></Box>}
       {p.featured && <Chip size="small" label="Featured" sx={{ position: "absolute", top: 12, left: 12, bgcolor: "secondary.main", color: "primary.dark", fontWeight: 600 }} />}
       <Box sx={{ position: "absolute", top: 8, right: 8 }}><FavoriteButton variant="icon" attractionSlug={p.slug} label={p.name} redirectTo={href(p)} /></Box>
     </Card>

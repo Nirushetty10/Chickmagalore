@@ -17,7 +17,9 @@ import Landscape from "@mui/icons-material/Landscape";
 import LocalCafe from "@mui/icons-material/LocalCafe";
 import TempleHindu from "@mui/icons-material/TempleHindu";
 import Search from "@mui/icons-material/Search";
-import { MapPanel, PlaceListCard } from "@/features/home/Destinations";
+import { PlacesMap } from "@/components/ui/PlacesMap";
+import { PlacesBrowser } from "@/features/plan/PlacesBrowser";
+import { PlaceListCard } from "@/features/home/Destinations";
 import { tryFetchContent, type Paginated, type Place } from "@/lib/content-api";
 import { districtSlug, fetchDistricts } from "@/features/listings/districts";
 import { HOME_CATEGORIES, tagLabel } from "@/lib/categories";
@@ -83,7 +85,9 @@ export default async function PlacesPage({ searchParams }: { searchParams: Promi
           <Typography variant="body2" color="text.secondary" aria-live="polite">{res ? `${total} ${total === 1 ? "place" : "places"} found` : ""}</Typography>
         </Box>
 
-        <Box sx={{ display: "grid", gap: 2, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) 29%" } }}>
+        <PlacesBrowser
+          map={<PlacesMap places={items} />}
+          list={
           <Box>
             {!res && <Alert severity="warning" sx={{ mb: 2 }}>We couldn’t load places right now. Please try again shortly.</Alert>}
             {!res ? null : items.length === 0 ? (
@@ -101,8 +105,9 @@ export default async function PlacesPage({ searchParams }: { searchParams: Promi
               </Box>
             )}
           </Box>
+          }
+          aside={
           <Stack gap={2}>
-            <MapPanel places={items} flush />
             <WhyCard title="Before you go" items={[
               { title: "Check access", text: "Road and entry rules can change with the season." },
               { title: "Start early", text: "Hill views are often clearer in the morning." },
@@ -110,7 +115,8 @@ export default async function PlacesPage({ searchParams }: { searchParams: Promi
             ]} />
             <PromoCard text="Combine places, stays and experiences into one itinerary." />
           </Stack>
-        </Box>
+          }
+        />
       </Container>
     </>
   );

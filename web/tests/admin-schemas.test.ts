@@ -15,7 +15,7 @@ describe("placeFormSchema", () => {
   });
   it("requires an overview to publish", () => {
     expect(messages(placeFormSchema.safeParse({ ...place, status: "PUBLISHED" }))).toContain("Add an overview before publishing");
-    expect(placeFormSchema.safeParse({ ...place, status: "PUBLISHED", overview: "Text" }).success).toBe(true);
+    expect(placeFormSchema.safeParse({ ...place, status: "PUBLISHED", overview: "Text", latitude: "13.4", longitude: "75.7" }).success).toBe(true);
   });
   it("requires coordinates as a valid pair", () => {
     expect(placeFormSchema.safeParse({ ...place, latitude: "13.4" }).success).toBe(false);

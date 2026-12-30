@@ -13,6 +13,7 @@ import { ListingCard } from "@/components/ListingCard";
 import { Crumbs } from "@/components/ui/Crumbs";
 import { NearbyPlaces, type NearbyPlace } from "@/components/ui/NearbyPlaces";
 import { placeImages } from "@/lib/place-images";
+import { AddToPlanButton } from "@/features/plan/PlanButtons";
 import { PageHero } from "@/components/ui/PageHero";
 import { PromoCard } from "@/components/ui/SidePanels";
 import { TagIcon } from "@/components/ui/TagIcon";
@@ -58,6 +59,7 @@ export default async function PlacePage({ params }: Props) {
         subtitle={place.area ?? undefined}
       >
         <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center", "& .MuiButton-root": { bgcolor: "rgba(255,255,255,.92)", px: 1.5, "&:hover": { bgcolor: "#fff" } } }}>
+          <AddToPlanButton place={{ id: place.id, slug: place.slug, name: place.name }} />
           {place.tags.map((t) => <Chip key={t} icon={<TagIcon tag={t} />} label={tagLabel(t)} sx={{ bgcolor: "rgba(255,255,255,.92)" }} />)}
           <FavoriteButton attractionSlug={place.slug} label={place.name} redirectTo={`/places/${place.slug}`} />
         </Box>

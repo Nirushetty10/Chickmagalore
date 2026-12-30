@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
+import { readPicked } from "@/features/plan/selection";
+import { DISTRICTS } from "@/lib/districts";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import Alert from "@mui/material/Alert";
@@ -52,7 +54,7 @@ export function Planner() {
   const generate = useMutation({
     mutationFn: async (v: PlannerFormValues) => {
       const prefs = plannerPayload(v);
-      return { prefs, plan: (await api.post<Plan>("/trip-planner/generate", prefs)).data };
+      return { prefs, plan: (await api.post<Plan>("/trip-planner/generate", readPicked().length ? { ...prefs, placeIds: readPicked().map((p) => p.id) } : prefs)).data };
     },
     onSuccess: setResult,
   });
@@ -80,10 +82,10 @@ export function Planner() {
         overlap
         eyebrow="Free · No account needed"
         title="Trip Planner"
-        subtitle="Create a Chikmagalur itinerary from the places and providers published here, with every assumption shown."
+        subtitle="Create a Karnataka itinerary from the places and providers published here, with every assumption shown."
         aside={
           <Box sx={{ p: 2.5, borderRadius: 4, bgcolor: "rgba(10,45,30,.55)", border: "1px solid rgba(255,255,255,.25)", backdropFilter: "blur(6px)" }}>
-            <Typography variant="h5" component="h2" sx={{ mb: 1 }}>Explore Chikmagalur <Box component="span" sx={{ color: "secondary.main" }}>Your Way</Box></Typography>
+            <Typography variant="h5" component="h2" sx={{ mb: 1 }}>Explore Karnataka <Box component="span" sx={{ color: "secondary.main" }}>Your Way</Box></Typography>
             {["Places grouped by distance", "Providers published on this site", "Transparent assumptions and costs", "No booking, just planning"].map((t) => (
               <Box key={t} sx={{ display: "flex", gap: 1, alignItems: "center", py: 0.4 }}><CheckCircleOutline sx={{ fontSize: 18 }} aria-hidden /><Typography variant="body2">{t}</Typography></Box>
             ))}
@@ -110,6 +112,12 @@ export function Planner() {
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <Controller name="travelStyle" control={control} render={({ field }) => (
               <TextField select label="Style" fullWidth {...field}><MenuItem value="BUDGET">Budget</MenuItem><MenuItem value="COMFORTABLE">Comfortable</MenuItem><MenuItem value="PREMIUM">Premium</MenuItem></TextField>
+            )} />
+            <Controller name="districts" control={control} render={({ field }) => (
+              <TextField select fullWidth label="Districts" helperText="Choose where the plan should stay" {...field} value={field.value ?? []}
+                slotProps={{ select: { multiple: true } }}>
+                {DISTRICTS.map((d) => <MenuItem key={d.slug} value={d.slug}>{d.name}</MenuItem>)}
+              </TextField>
             )} />
             <Controller name="pace" control={control} render={({ field }) => (
               <TextField select label="Pace" fullWidth {...field}><MenuItem value="RELAXED">Relaxed (2 places a day)</MenuItem><MenuItem value="BALANCED">Balanced (3)</MenuItem><MenuItem value="PACKED">Packed (4)</MenuItem></TextField>

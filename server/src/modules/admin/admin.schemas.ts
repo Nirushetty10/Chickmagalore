@@ -16,6 +16,8 @@ export const INTERESTS = ["nature", "waterfalls", "viewpoints", "coffee", "trekk
 /** An https URL, or a file under web/public/images. */
 const imagePath = z.string().max(500).refine((v) => /^\/images\/[\w\-/]+\.(jpe?g|png|webp)$/i.test(v) || (v.startsWith("https://") && z.string().url().safeParse(v).success), "Use an https:// URL or an /images/ path");
 
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM");
+
 export const placeBase = z
   .object({
     destinationId: z.string().uuid(),
@@ -30,6 +32,13 @@ export const placeBase = z
     visitMinutes: z.number().int().min(15).max(720).nullable().default(null),
     tags: z.array(z.enum(INTERESTS)).max(INTERESTS.length).default([]),
     accessNote: z.string().trim().max(500).nullable().default(null),
+    openingTime: clock.nullable().default(null),
+    closingTime: clock.nullable().default(null),
+    closedDays: z.array(z.enum(["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"])).max(7).default([]),
+    bestMonths: z.array(z.number().int().min(1).max(12)).max(12).default([]),
+    effort: z.enum(["EASY", "MODERATE", "HARD"]).nullable().default(null),
+    familyFriendly: z.boolean().nullable().default(null),
+    visitNote: z.string().trim().max(300).nullable().default(null),
     excludeFromPlanner: z.boolean().default(false),
     latitude: z.number().min(-90).max(90).nullable().default(null),
     longitude: z.number().min(-180).max(180).nullable().default(null),
@@ -74,11 +83,13 @@ export const idParam = z.string().uuid();
 const empty = (v: string | null | undefined) => !v || v.trim() === "";
 
 /** Business rules applied to the full (merged) record, for both create and update. */
-export function assertPlaceValid(p: Pick<PlaceInput, "status" | "overview" | "latitude" | "longitude" | "imageUrl" | "imageAlt">) {
+export function assertPlaceValid(p: Pick<PlaceInput, "status" | "overview" | "latitude" | "longitude" | "imageUrl" | "imageAlt"> & { openingTime?: string | null; closingTime?: string | null }) {
+  if (p.openingTime && p.closingTime && p.closingTime <= p.openingTime) throw AppError.badRequest("Closing time must be after opening time");
   if (p.imageUrl && empty(p.imageAlt)) throw AppError.badRequest("Image alt text is required when an image is set");
   if ((p.latitude === null) !== (p.longitude === null)) {
     throw AppError.badRequest("Latitude and longitude must be provided together");
   }
+  if (p.status === "PUBLISHED" && p.latitude === null) throw AppError.badRequest("A place needs map coordinates before it can be published");
   if (p.status === "PUBLISHED" && empty(p.overview)) {
     throw AppError.badRequest("A place needs an overview before it can be published");
   }

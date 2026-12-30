@@ -18,7 +18,13 @@ const prefs = {
   startLocation: z.string().trim().max(100).nullable().default(null),
 };
 
-export const generateBody = z.object(prefs).strict();
+export const generateBody = z
+  .object({
+    ...prefs,
+    districts: z.array(z.string().regex(/^[a-z-]{2,60}$/)).max(5).default([]),
+    placeIds: z.array(z.string().uuid()).max(50).default([]),
+  })
+  .strict();
 export type GenerateBody = z.infer<typeof generateBody>;
 
 const stopShape = {

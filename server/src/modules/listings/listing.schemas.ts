@@ -24,6 +24,7 @@ export const listingBase = z
   .object({
     categoryId: z.string().uuid(),
     destinationId: z.string().uuid().nullable().default(null),
+    servedDistricts: z.array(z.string().regex(/^[a-z-]{2,60}$/)).max(31).default([]),
     name: z.string().trim().min(2).max(120),
     subtype: z.string().trim().max(60).nullable().default(null),
     shortDescription: z.string().trim().max(200).nullable().default(null),

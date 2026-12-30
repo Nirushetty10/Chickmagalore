@@ -7,6 +7,7 @@ import { paginated, type Pagination } from "../../utils/pagination.js";
 
 const publicSelect = {
   id: true,
+  destination: { select: { slug: true, name: true } },
   slug: true,
   name: true,
   overview: true,

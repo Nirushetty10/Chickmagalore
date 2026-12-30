@@ -9,6 +9,7 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import { MapPinPicker } from "@/components/ui/MapPinPicker";
 import { ImageUpload } from "@/features/admin/ImageUpload";
 import { folderName } from "@/lib/place-images";
 import { useDistricts } from "@/features/provider/useDistricts";
@@ -66,6 +67,7 @@ export function AdminStays() {
         </TextField>
         {FIELDS.map(([k, label]) => <TextField key={k} size="small" label={label} value={v[k] ?? ""} type={NUMBERS.includes(k) ? "number" : "text"} multiline={k === "description" || k === "shortDescription"} helperText={MAX[k] && k.endsWith("escription") ? `${(v[k] ?? "").length}/${MAX[k]}` : HINTS[k]} slotProps={{ htmlInput: { maxLength: MAX[k] } }} onChange={(e) => setV({ ...v, [k]: e.target.value })} />)}
       </Box>
+      <Box sx={{ mt: 2 }}><MapPinPicker lat={v.latitude ?? ""} lng={v.longitude ?? ""} onChange={(latitude, longitude) => setV((old) => ({ ...old, latitude, longitude }))} /></Box>
       <Box sx={{ mt: 2 }}><ImageUpload endpoint="/admin/uploads/listings" folder={folderName(v.name ?? "")} images={images} onChange={setImages} /></Box>
       <FormControlLabel sx={{ display: "block", my: 1 }} control={<Checkbox checked={ok} onChange={(e) => setOk(e.target.checked)} />} label="I have the owner’s permission to list this property and use its photos" />
       {add.isError && <Alert severity="error" sx={{ mb: 1 }}>{explain(add.error)}</Alert>}

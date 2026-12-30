@@ -17,6 +17,7 @@ import { api, toApiError } from "@/services/api";
 import { useCategories, useMyBusiness, useSaveListing } from "./providerApi";
 
 type Rec = Record<string, string | number | null | undefined>;
+import { DISTRICTS } from "@/lib/districts";
 import { ImageUpload } from "@/features/admin/ImageUpload";
 import { folderName, placeImages } from "@/lib/place-images";
 
@@ -31,7 +32,7 @@ export function ListingForm({ id }: { id?: string }) {
   if (existing.error) return <Alert severity="error">{toApiError(existing.error).message}</Alert>;
   const e = existing.data;
   const initial: ListingFormValues = e
-    ? { categoryId: s(e.categoryId), destinationId: s(e.destinationId), name: s(e.name), subtype: s(e.subtype), shortDescription: s(e.shortDescription), description: s(e.description), address: s(e.address), area: s(e.area), gallery: (e.gallery as string[] | undefined) ?? [], imageUrl: s(e.imageUrl), imageAlt: s(e.imageAlt), latitude: e.latitude === null ? "" : s(Number(e.latitude)), longitude: e.longitude === null ? "" : s(Number(e.longitude)), contactPhone: s(e.contactPhone), whatsappPhone: s(e.whatsappPhone), priceFrom: e.priceFrom === null ? "" : s(Number(e.priceFrom)), priceBasis: s(e.priceBasis), capacity: s(e.capacity) }
+    ? { categoryId: s(e.categoryId), destinationId: s(e.destinationId), servedDistricts: (e.servedDistricts as string[] | undefined) ?? [], name: s(e.name), subtype: s(e.subtype), shortDescription: s(e.shortDescription), description: s(e.description), address: s(e.address), area: s(e.area), gallery: (e.gallery as string[] | undefined) ?? [], imageUrl: s(e.imageUrl), imageAlt: s(e.imageAlt), latitude: e.latitude === null ? "" : s(Number(e.latitude)), longitude: e.longitude === null ? "" : s(Number(e.longitude)), contactPhone: s(e.contactPhone), whatsappPhone: s(e.whatsappPhone), priceFrom: e.priceFrom === null ? "" : s(Number(e.priceFrom)), priceBasis: s(e.priceBasis), capacity: s(e.capacity) }
     : EMPTY;
   return <Body id={id} initial={initial} status={e?.status} />;
 }
@@ -64,6 +65,13 @@ function Body({ id, initial, status }: { id?: string; initial: ListingFormValues
       <TextField label="Full description" multiline minRows={5} {...f("description")} />
       <TextField label="Address" {...f("address")} />
       <TextField label="Area (e.g. Mullayanagiri)" {...f("area")} />
+      {categories.data?.find((c) => c.id === watch("categoryId"))?.slug === "transport" && (
+        <Controller name="servedDistricts" control={control} render={({ field }) => (
+          <TextField select label="Districts served" {...field} value={field.value ?? []} slotProps={{ select: { multiple: true } }}>
+            {DISTRICTS.map((d) => <MenuItem key={d.slug} value={d.slug}>{d.name}</MenuItem>)}
+          </TextField>
+        )} />
+      )}
       <ImageUpload endpoint="/provider/uploads" folder={folderName(watch("name"))} images={placeImages({ imageUrl: watch("imageUrl"), gallery: watch("gallery") })} onChange={(list) => {
         setValue("imageUrl", list[0] ?? "", { shouldValidate: true, shouldDirty: true });
         setValue("gallery", list.slice(1), { shouldDirty: true });
