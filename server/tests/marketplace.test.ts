@@ -3,6 +3,8 @@ import request from "supertest";
 import { Prisma } from "@prisma/client";
 
 const m = vi.hoisted(() => ({
+  user: { findUnique: vi.fn() },
+  destination: { findUnique: vi.fn() },
   business: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
   listing: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), count: vi.fn() },
   listingModerationEvent: { create: vi.fn() },
@@ -36,6 +38,8 @@ const collision = () => new Prisma.PrismaClientKnownRequestError("dup", { code: 
 beforeEach(() => {
   vi.clearAllMocks();
   m.$transaction.mockImplementation(async (arg: unknown) => (typeof arg === "function" ? arg(m) : Promise.all(arg as Promise<unknown>[])));
+  // Provider routes require a verified email address.
+  m.user.findUnique.mockResolvedValue({ emailVerifiedAt: new Date() });
 });
 
 describe("pure rules", () => {

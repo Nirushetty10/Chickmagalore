@@ -6,6 +6,8 @@ import { paginationQuery } from "../../utils/pagination.js";
 import { INTERESTS } from "../admin/admin.schemas.js";
 import { getPlaceBySlug, getPlaceNearby, listPlaceSlugs, listPlaces } from "./places.service.js";
 
+import rateLimit from "express-rate-limit";
+
 export const placesRouter = Router();
 
 const placesQuery = paginationQuery.extend({
@@ -34,6 +36,8 @@ placesRouter.get(
 
 placesRouter.get(
   "/places/:slug/nearby",
+  // High limit: the web server fetches for all visitors from one address.
+  rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false }),
   asyncHandler(async (req, res) => {
     res.json(await getPlaceNearby(String(req.params.slug)));
   }),

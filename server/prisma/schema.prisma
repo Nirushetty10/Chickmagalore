@@ -547,3 +547,15 @@ model Favorite {
   @@unique([userId, listingId])
   @@index([userId, createdAt])
 }
+
+/// Cached road distance between two coordinates, so the routing service is asked once per pair.
+model RouteDistance {
+  fromKey   String
+  toKey     String
+  km        Float
+  minutes   Int
+  createdAt DateTime @default(now())
+
+  @@id([fromKey, toKey])
+  @@index([toKey])
+}

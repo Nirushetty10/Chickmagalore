@@ -29,6 +29,8 @@ const app = createApp();
 beforeEach(() => {
   vi.clearAllMocks();
   m.$transaction.mockImplementation(async (arg: unknown) => (typeof arg === "function" ? arg(m) : Promise.all(arg as Promise<unknown>[])));
+  // Provider routes require a verified email address.
+  m.user.findUnique.mockResolvedValue({ emailVerifiedAt: new Date() });
 });
 
 describe("PATCH /auth/me (profile)", () => {
@@ -96,23 +98,20 @@ describe("place filters", () => {
 describe("GET /places/:slug/nearby", () => {
   const near = (id: string, name: string, lat: number, lng: number) => ({ id, slug: id, name, latitude: lat, longitude: lng });
 
-  it("returns the nearest other places by straight-line distance and same-area providers", async () => {
-    m.attraction.findFirst.mockResolvedValue({ id: "self", area: "Hill", latitude: 13, longitude: 75 });
-    m.attraction.findMany.mockResolvedValue([near("far", "Far", 13.5, 75), near("close", "Close", 13.01, 75), near("mid", "Mid", 13.1, 75)]);
-    m.listing.findMany.mockResolvedValue([{ id: "l1", slug: "stay" }]);
+  it("returns the nearest places, labelled as straight-line when routing is off", async () => {
+    m.attraction.findFirst.mockResolvedValue({ id: "self", latitude: 13, longitude: 75, destination: { slug: "kodagu" } });
+    m.attraction.findMany.mockResolvedValue([near("far", "Far", 13.2, 75), near("close", "Close", 13.01, 75), near("mid", "Mid", 13.1, 75), near("away", "Away", 14, 75)]);
+    m.listing.findMany.mockResolvedValue([]);
     const res = await request(app).get("/api/v1/places/hill/nearby");
     expect(res.status).toBe(200);
-    expect(res.body.places.map((p: { id: string }) => p.id)).toEqual(["close", "mid", "far"]);
-    expect(res.body.places[0].distanceKm).toBeCloseTo(1.1, 1);
-    expect(res.body.distanceNote).toMatch(/not road distance/);
-    expect(m.attraction.findMany.mock.calls[0]![0].where).toMatchObject({ status: "PUBLISHED", id: { not: "self" }, latitude: { not: null } });
-    expect(m.listing.findMany.mock.calls[0]![0].where).toMatchObject({ status: "APPROVED", pausedAt: null, area: { equals: "Hill", mode: "insensitive" } });
+    expect(res.body.places.map((p: { id: string }) => p.id)).toEqual(["close", "mid", "far"]); // "away" is beyond 30 km
+    expect(res.body.places[0]).toMatchObject({ driveMinutes: null, straightLine: true });
   });
 
   it("returns nothing for distance when the place has no coordinates, and 404s for hidden places", async () => {
     m.attraction.findFirst.mockResolvedValueOnce({ id: "self", area: null, latitude: null, longitude: null });
     const res = await request(app).get("/api/v1/places/hill/nearby");
-    expect(res.body).toMatchObject({ places: [], listings: [] });
+    expect(res.body).toMatchObject({ places: [], stays: [] });
     expect(m.attraction.findMany).not.toHaveBeenCalled();
     m.attraction.findFirst.mockResolvedValueOnce(null);
     expect((await request(app).get("/api/v1/places/hidden/nearby")).status).toBe(404);

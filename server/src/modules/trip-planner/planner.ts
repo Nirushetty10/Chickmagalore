@@ -1,3 +1,5 @@
+import { DAY_END, DAY_START, hhmm, schedule, type Travel } from "./schedule.js";
+
 /**
  * Deterministic, rule-based itinerary generator. Pure: no database, network or randomness, so the
  * same inputs always give the same plan. Anything we do not know is reported, never invented:
@@ -22,6 +24,9 @@ export interface PlannerPlace {
   visitMinutes: number | null;
   tags: string[];
   accessNote: string | null;
+  openingTime?: string | null;
+  closingTime?: string | null;
+  closedDays?: string[];
 }
 
 export interface PlannerListing {
@@ -48,12 +53,21 @@ export interface PlanInput {
   accommodationType: string | null;
   /** "OWN_VEHICLE" skips transport suggestions and estimates; "HIRED" or null looks for providers. */
   transportPreference: "OWN_VEHICLE" | "HIRED" | null;
+  start?: { name: string; lat: number; lng: number } | null;
+  startDate?: string | null;
+  /** Places the visitor added: always scheduled, or listed with a reason. */
+  placeIds?: string[];
 }
 
 export interface PlanStop {
   place: PlannerPlace;
   /** Straight-line km from the previous stop; null when either coordinate is unknown. */
   distanceFromPreviousKm: number | null;
+  arrival: string;
+  visitMinutes: number;
+  assumedVisit: boolean;
+  /** Road drive time; null when only an estimate was available. */
+  driveMinutes: number | null;
 }
 
 export interface PlanDay {
@@ -63,6 +77,9 @@ export interface PlanDay {
   knownMinutes: number;
   unknownDurationCount: number;
   activities: PlannerListing[];
+  date: string | null;
+  /** Drive back to the start, on the last day. */
+  returnMinutes: number | null;
 }
 
 export interface CostLine {
@@ -88,10 +105,11 @@ export interface Plan {
   };
   assumptions: string[];
   warnings: string[];
+  unplaced: { id: string; name: string; reason: string }[];
 }
 
 export const PLACES_PER_DAY: Record<Pace, number> = { RELAXED: 2, BALANCED: 3, PACKED: 4 };
-export const MAX_DAY_MINUTES = 480;
+export const MAX_DAY_MINUTES = DAY_END - DAY_START;
 const MAX_SUGGESTIONS = 3;
 const ACTIVITIES_PER_DAY = 2;
 
@@ -106,21 +124,15 @@ export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; l
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-const hasCoords = (p: PlannerPlace): p is PlannerPlace & { lat: number; lng: number } => p.lat !== null && p.lng !== null;
-
-function distanceKm(a: PlannerPlace, b: PlannerPlace): number | null {
-  return hasCoords(a) && hasCoords(b) ? haversineKm(a, b) : null;
-}
-
-/** Internal ranking cost only (never shown): known distance, else same area, else far. */
-function proximityCost(a: PlannerPlace, b: PlannerPlace): number {
-  const d = distanceKm(a, b);
-  if (d !== null) return d;
-  return a.area && norm(a.area) === norm(b.area) ? 5 : 1000;
-}
-
 const byScoreThenName = (score: Map<string, number>) => (a: PlannerPlace, b: PlannerPlace) =>
   (score.get(b.id) ?? 0) - (score.get(a.id) ?? 0) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+
+/** Used when no road figure is available: planning only, never shown as a drive time. */
+export const estimateTravel: Travel = (a, b) => {
+  if (a.lat === null || a.lng === null || b.lat === null || b.lng === null) return { km: null, minutes: 0, known: false };
+  const km = haversineKm({ lat: a.lat, lng: a.lng }, { lat: b.lat, lng: b.lng });
+  return { km: Math.round(km * 10) / 10, minutes: Math.round((km * 1.3 * 60) / 40), known: false };
+};
 
 function pickByStyle<T extends { priceFrom: number | null; name: string }>(items: T[], style: TravelStyle): T | null {
   const priced = items.filter((i) => i.priceFrom !== null).sort((a, b) => a.priceFrom! - b.priceFrom! || a.name.localeCompare(b.name));
@@ -130,11 +142,11 @@ function pickByStyle<T extends { priceFrom: number | null; name: string }>(items
   return priced[Math.floor((priced.length - 1) / 2)]!;
 }
 
-export function generatePlan(input: PlanInput, allPlaces: PlannerPlace[], allListings: PlannerListing[]): Plan {
+export function generatePlan(input: PlanInput, allPlaces: PlannerPlace[], allListings: PlannerListing[], travel: Travel = estimateTravel): Plan {
   const assumptions: string[] = [
     "This is a suggested itinerary, not a reservation. Nothing is booked or held for you.",
     "Prices are indicative figures supplied by providers, not quotes; confirm with each provider.",
-    "No live traffic, opening hours or availability are used.",
+    "Opening hours and closed days are used only where recorded. Live traffic and availability are not.",
   ];
   const warnings: string[] = [];
   const travelers = input.adults + input.children;
@@ -152,44 +164,40 @@ export function generatePlan(input: PlanInput, allPlaces: PlannerPlace[], allLis
   else if (matching.length === 0) warnings.push("None of the published places match your interests, so no places were scheduled.");
 
   const perDay = PLACES_PER_DAY[input.pace];
+  const addedIds = new Set(input.placeIds ?? []);
+  const required = allPlaces.filter((p) => addedIds.has(p.id));
+  const optional = matching.filter((p) => !addedIds.has(p.id));
   const wanted = input.days * perDay;
-  const chosen = matching.slice(0, wanted);
   if (matching.length > 0 && matching.length < wanted) {
     warnings.push(`Only ${matching.length} published place${matching.length === 1 ? "" : "s"} match your interests, so some time is left free.`);
   }
   if (matching.length > wanted) assumptions.push(`The ${input.pace.toLowerCase()} pace allows up to ${perDay} places a day; ${matching.length - wanted} more matching places were left out.`);
+  assumptions.push("Days run 8 am to 7 pm with at most 4 hours of driving.");
 
-  // ---- 2. group into days: seed with the best place, then add nearest neighbours ----
-  const target = chosen.length === 0 ? 0 : Math.min(perDay, Math.ceil(chosen.length / input.days));
-  const remaining = [...chosen];
-  const days: PlanDay[] = [];
-  for (let d = 1; d <= input.days; d++) {
-    const stops: PlanStop[] = [];
-    let minutes = 0;
-    if (remaining.length > 0 && target > 0) {
-      const seed = remaining.shift()!;
-      stops.push({ place: seed, distanceFromPreviousKm: null });
-      minutes += seed.visitMinutes ?? 0;
-      while (stops.length < target && remaining.length > 0) {
-        const last = stops[stops.length - 1]!.place;
-        const fits = remaining.filter((c) => minutes + (c.visitMinutes ?? 0) <= MAX_DAY_MINUTES);
-        if (fits.length === 0) break;
-        const next = [...fits].sort((a, b) => proximityCost(last, a) - proximityCost(last, b) || byScoreThenName(score)(a, b))[0]!;
-        remaining.splice(remaining.indexOf(next), 1);
-        const dist = distanceKm(last, next);
-        stops.push({ place: next, distanceFromPreviousKm: dist === null ? null : Math.round(dist * 10) / 10 });
-        minutes += next.visitMinutes ?? 0;
-      }
-    }
-    days.push({ dayNumber: d, stops, knownMinutes: minutes, unknownDurationCount: stops.filter((s) => s.place.visitMinutes === null).length, activities: [] });
+  const start = input.start ? { id: "start", ...input.start } : null;
+  const result = schedule({ days: input.days, perDay, start, startDate: input.startDate ?? null, required, optional, travel });
+  if (!start) warnings.push("No start point chosen, so the drive there and back is not included.");
+  if (!input.startDate) warnings.push("No start date chosen, so weekly closing days are not checked.");
+  const days: PlanDay[] = result.days.map((d, i) => ({
+    dayNumber: i + 1,
+    date: d.date,
+    returnMinutes: d.returnMinutes,
+    stops: d.visits.map((v) => ({ place: v.place, distanceFromPreviousKm: v.km, arrival: hhmm(v.arrival), visitMinutes: v.visitMinutes, assumedVisit: v.assumedVisit, driveMinutes: v.driveMinutes })),
+    knownMinutes: d.visits.reduce((sum, v) => sum + (v.place.visitMinutes ?? 0), 0),
+    unknownDurationCount: d.visits.filter((v) => v.assumedVisit).length,
+    activities: [],
+  }));
+  if (days.some((d) => d.stops.some((s) => s.driveMinutes === null && s.distanceFromPreviousKm !== null))) {
+    assumptions.push("Where road data is missing, distances are straight-line and timings assume about 40 km an hour over a winding route. Travel time is not estimated for display on those legs.");
   }
-  if (remaining.length > 0) warnings.push(`${remaining.length} matching place${remaining.length === 1 ? "" : "s"} did not fit within a ${MAX_DAY_MINUTES / 60}-hour day and were left out.`);
+
+  const scheduledSuggestions = result.days.flatMap((d) => d.visits).filter((v) => !addedIds.has(v.place.id)).length;
+  const roomFor = Math.min(optional.length, Math.max(0, wanted - required.length));
+  if (scheduledSuggestions < roomFor) warnings.push(`${roomFor - scheduledSuggestions} matching place(s) did not fit in the day's hours and driving limit, and were left out.`);
 
   const placed = days.flatMap((d) => d.stops.map((s) => s.place));
-  if (placed.some((p) => p.visitMinutes === null)) assumptions.push("Some places have no stored visit duration, so their time is not counted towards the daily limit.");
-  if (days.some((d) => d.stops.some((s) => s.distanceFromPreviousKm !== null))) {
-    assumptions.push("Distances shown are straight-line between stored coordinates, not road distances. Travel time is not estimated because no routing service is configured.");
-  } else if (placed.length > 1) {
+  if (placed.some((p) => p.visitMinutes === null)) assumptions.push("Some places have no stored visit duration, so 60 minutes is assumed and marked.");
+  if (placed.length > 1 && days.every((d) => d.stops.every((s) => s.distanceFromPreviousKm === null))) {
     warnings.push("Distances and travel times are unknown because the places have no stored coordinates.");
   }
   if (placed.some((p) => p.accessNote)) warnings.push("Some places have access notes (permits, restrictions or weather dependence). Check them before you go.");
@@ -277,5 +285,6 @@ export function generatePlan(input: PlanInput, allPlaces: PlannerPlace[], allLis
     estimate: { currency: "INR", lines, knownTotal, unknowns, budget },
     assumptions,
     warnings,
+    unplaced: result.unplaced,
   };
 }

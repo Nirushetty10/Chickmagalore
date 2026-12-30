@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { readPicked } from "@/features/plan/selection";
+import { StartFields } from "./StartFields";
 import { DISTRICTS } from "@/lib/districts";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
@@ -48,7 +49,8 @@ export function Planner() {
   const { user } = useAuth();
   const [result, setResult] = useState<{ prefs: PlannerPayload; plan: Plan } | null>(null);
   const defaults = useMemo(() => defaultsFromParams(sp), [sp]);
-  const { register, control, handleSubmit, formState: { errors } } = useForm<PlannerFormValues>({ resolver: zodResolver(plannerFormSchema), defaultValues: defaults });
+  const form = useForm<PlannerFormValues>({ resolver: zodResolver(plannerFormSchema), defaultValues: defaults });
+  const { register, control, handleSubmit, formState: { errors } } = form;
   const started = useRef(false);
 
   const generate = useMutation({
@@ -139,7 +141,7 @@ export function Planner() {
           )} />
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <TextField label="Preferred stay type (e.g. homestay, resort)" fullWidth {...f("accommodationType")} />
-            <TextField label="Starting from (optional)" fullWidth {...f("startLocation")} />
+            <StartFields form={form} />
           </Stack>
           <Button type="submit" variant="contained" size="large" startIcon={<Explore />} disabled={generate.isPending} sx={{ justifySelf: { sm: "start" } }}>{generate.isPending ? "Planning…" : "Generate Itinerary"}</Button>
         </Box>

@@ -3,7 +3,7 @@ export interface ServiceLite { id: string; slug: string; name: string; subtype: 
 export interface Plan {
   /** Names of the districts the plan visits. */
   districts?: string[];
-  days: { dayNumber: number; stops: { place: PlaceLite; distanceFromPreviousKm: number | null }[]; knownMinutes: number; unknownDurationCount: number; activities: ServiceLite[] }[];
+  days: { dayNumber: number; stops: { place: PlaceLite; distanceFromPreviousKm: number | null; arrival?: string; visitMinutes?: number; assumedVisit?: boolean; driveMinutes?: number | null }[]; date?: string | null; returnMinutes?: number | null; knownMinutes: number; unknownDurationCount: number; activities: ServiceLite[] }[];
   stays: ServiceLite[];
   transport: ServiceLite[];
   selectedStayId: string | null;
@@ -17,4 +17,5 @@ export interface Plan {
   };
   assumptions: string[];
   warnings: string[];
+  unplaced?: { id: string; name: string; reason: string }[];
 }

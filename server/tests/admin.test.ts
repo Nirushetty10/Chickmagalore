@@ -88,7 +88,7 @@ describe("places", () => {
   });
 
   it("refuses to publish a place without an overview", async () => {
-    const res = await request(app).post("/api/v1/admin/places").set("Cookie", await as(["ADMIN"])).send({ ...validPlace, status: "PUBLISHED" });
+    const res = await request(app).post("/api/v1/admin/places").set("Cookie", await as(["ADMIN"])).send({ ...validPlace, latitude: 13, longitude: 75, status: "PUBLISHED" });
     expect(res.status).toBe(400);
     expect(res.body.error.message).toMatch(/overview/);
     expect(m.attraction.create).not.toHaveBeenCalled();
@@ -101,7 +101,7 @@ describe("places", () => {
   });
 
   it("renaming a slug records a redirect, repoints old redirects and audits the change", async () => {
-    m.attraction.findUnique.mockResolvedValue({ id: PLACE_ID, slug: "old-name", status: "PUBLISHED", overview: "Text", latitude: null, longitude: null });
+    m.attraction.findUnique.mockResolvedValue({ id: PLACE_ID, slug: "old-name", status: "PUBLISHED", overview: "Text", latitude: 13, longitude: 75 });
     m.attraction.update.mockResolvedValue({ id: PLACE_ID, slug: "new-name" });
     const res = await request(app).patch(`/api/v1/admin/places/${PLACE_ID}`).set("Cookie", await as(["ADMIN"])).send({ slug: "new-name" });
     expect(res.status).toBe(200);

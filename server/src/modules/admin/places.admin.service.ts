@@ -1,3 +1,4 @@
+import { clearDistances } from "../distance/index.js";
 import { ContentKind, PublicationStatus } from "@prisma/client";
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/AppError.js";
@@ -38,12 +39,16 @@ export async function createPlace(actorId: string, input: PlaceInput) {
 }
 
 export async function updatePlace(actorId: string, id: string, patch: Patch) {
+  let movedFrom: { lat: number; lng: number } | null = null;
   try {
-    return await prisma.$transaction(async (tx) => {
+    const saved = await prisma.$transaction(async (tx) => {
       const existing = await tx.attraction.findUnique({ where: { id } });
       if (!existing) throw AppError.notFound("Place not found");
-      assertPlaceValid({ ...existing, latitude: num(existing.latitude), longitude: num(existing.longitude), ...patch });
+      assertPlaceValid({ ...existing, latitude: existing.latitude === null ? null : Number(existing.latitude), longitude: existing.longitude === null ? null : Number(existing.longitude), ...patch });
       const place = await tx.attraction.update({ where: { id }, data: toData(patch) });
+      const [lat, lng] = [existing.latitude, existing.longitude].map((v) => (v === null || v === undefined ? null : Number(v))) as [number | null, number | null];
+      const changed = (patch.latitude !== undefined && patch.latitude !== lat) || (patch.longitude !== undefined && patch.longitude !== lng);
+      if (changed && lat !== null && lng !== null) movedFrom = { lat, lng };
       if (patch.slug) await recordSlugChange(tx, ContentKind.PLACE, existing.slug, patch.slug);
       await audit(tx, actorId, "place.update", "Attraction", id, {
         fields: Object.keys(patch),
@@ -52,6 +57,9 @@ export async function updatePlace(actorId: string, id: string, patch: Patch) {
       });
       return place;
     });
+    // After the save, so a cache problem can never undo the edit.
+    if (movedFrom) await clearDistances(movedFrom).catch(() => {});
+    return saved;
   } catch (err) {
     mapUniqueViolation(err, "A place");
   }

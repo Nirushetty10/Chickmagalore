@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import request from "supertest";
 
 const m = vi.hoisted(() => ({
+  user: { findUnique: vi.fn() },
   listing: { findFirst: vi.fn() },
   enquiry: { findFirst: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), count: vi.fn(), groupBy: vi.fn() },
   enquiryMessage: { create: vi.fn() },
@@ -35,6 +36,8 @@ const send = vi.fn();
 beforeEach(() => {
   vi.clearAllMocks();
   m.$transaction.mockImplementation(async (arg: unknown) => (typeof arg === "function" ? arg(m) : Promise.all(arg as Promise<unknown>[])));
+  // Provider routes require a verified email address.
+  m.user.findUnique.mockResolvedValue({ emailVerifiedAt: new Date() });
   send.mockResolvedValue("sent");
   setEmailSender({ mode: "live", send });
 });

@@ -14,6 +14,9 @@ import { Crumbs } from "@/components/ui/Crumbs";
 import { NearbyPlaces, type NearbyPlace } from "@/components/ui/NearbyPlaces";
 import { placeImages } from "@/lib/place-images";
 import { AddToPlanButton } from "@/features/plan/PlanButtons";
+import { PlacesMap } from "@/components/ui/PlacesMap";
+import { visitFacts } from "@/lib/visit-facts";
+import { distanceLabel } from "@/lib/distance";
 import { PageHero } from "@/components/ui/PageHero";
 import { PromoCard } from "@/components/ui/SidePanels";
 import { TagIcon } from "@/components/ui/TagIcon";
@@ -27,7 +30,8 @@ import { SITE_URL, metaDescription, safeJsonLd } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }> };
-type Nearby = { places: NearbyPlace[]; listings: Listing[] };
+type NearStay = Listing & { distanceKm: number; driveMinutes: number | null };
+type Nearby = { places: NearbyPlace[]; stays: NearStay[]; transport: Listing[] };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -77,6 +81,14 @@ export default async function PlacePage({ params }: Props) {
           <Box>
             <Typography variant="h4" component="h2" gutterBottom>Overview</Typography>
             {place.overview ? <Typography sx={{ whiteSpace: "pre-line" }}>{place.overview}</Typography> : <Typography color="text.secondary">An overview has not been added yet.</Typography>}
+            {visitFacts(place).length > 0 && (
+              <Box component="dl" sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "180px 1fr" }, gap: 1, mt: 3, mb: 0, "& dd": { m: 0 } }}>
+                {visitFacts(place).map(([label, value]) => [
+                  <Typography component="dt" key={label} color="text.secondary">{label}</Typography>,
+                  <Typography component="dd" key={`${label}-value`}>{value}</Typography>,
+                ])}
+              </Box>
+            )}
             {place.accessNote && <Alert severity="warning" sx={{ mt: 3 }}><strong>Good to know:</strong> {place.accessNote}</Alert>}
             {place.lastVerifiedAt && (
               <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 3 }}>
@@ -89,6 +101,7 @@ export default async function PlacePage({ params }: Props) {
               <Box sx={{ p: 3, bgcolor: "background.paper", borderRadius: 4, boxShadow: "0 2px 14px rgba(28,40,34,0.08)" }}>
                 <Typography variant="h6" component="h2" gutterBottom>Location</Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{[place.area, place.destination.name].filter(Boolean).join(", ")}</Typography>
+                <Box sx={{ mb: 1.5 }}><PlacesMap places={[place]} height={220} /></Box>
                 <Button href={mapsUrl(place.latitude, place.longitude)} target="_blank" rel="noopener noreferrer" variant="outlined" endIcon={<OpenInNew />}>Open in Google Maps</Button>
               </Box>
             )}
@@ -97,13 +110,23 @@ export default async function PlacePage({ params }: Props) {
         </Box>
 
         <NearbyPlaces places={nearby?.places ?? []} />
-        {nearby && nearby.listings.length > 0 && (
-          <Box component="section" sx={{ mt: 5 }}>
-            <Typography variant="h5" component="h2" sx={{ mb: 2 }}>Stays and experiences in this area</Typography>
-            <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(3, 1fr)" } }}>{nearby.listings.map((l) => <ListingCard key={l.slug} listing={l} />)}</Box>
-            <Button component={Link} href="/stays" sx={{ mt: 2 }}>Browse all stays</Button>
+        {[
+          { title: "Nearby stays", items: nearby?.stays ?? [], href: "/stays", more: "Browse all stays" },
+          { title: "Transport serving this district", items: nearby?.transport ?? [], href: "/transport", more: "Browse all transport" },
+        ].filter((group) => group.items.length > 0).map((group) => (
+          <Box component="section" key={group.title} sx={{ mt: 5 }}>
+            <Typography variant="h5" component="h2" sx={{ mb: 2 }}>{group.title}</Typography>
+            <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(3, 1fr)" } }}>
+              {group.items.map((l) => (
+                <Box key={l.slug}>
+                  <ListingCard listing={l} />
+                  {"distanceKm" in l && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{distanceLabel(l as NearStay)}</Typography>}
+                </Box>
+              ))}
+            </Box>
+            <Button component={Link} href={group.href} sx={{ mt: 2 }}>{group.more}</Button>
           </Box>
-        )}
+        ))}
       </Container>
     </>
   );

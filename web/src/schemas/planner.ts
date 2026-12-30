@@ -14,6 +14,9 @@ export const plannerFormSchema = z.object({
   accommodationType: z.string().max(60),
   transportPreference: z.enum(["", "OWN_VEHICLE", "HIRED"]),
   startLocation: z.string().max(100),
+  startLat: z.string().optional(),
+  startLng: z.string().optional(),
+  startDate: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/, "Enter a valid date").optional(),
   districts: z.array(z.string()).max(5).optional(),
 });
 export type PlannerFormValues = z.infer<typeof plannerFormSchema>;
@@ -31,6 +34,8 @@ export const plannerPayload = (v: PlannerFormValues) => ({
   accommodationType: nn(v.accommodationType),
   transportPreference: v.transportPreference === "" ? null : v.transportPreference,
   startLocation: nn(v.startLocation),
+  ...(v.startLocation && v.startLat && v.startLng && { start: { name: v.startLocation, lat: Number(v.startLat), lng: Number(v.startLng) } }),
+  ...(v.startDate && { startDate: v.startDate }),
   ...(v.districts?.length && { districts: v.districts }),
 });
 export type PlannerPayload = ReturnType<typeof plannerPayload>;

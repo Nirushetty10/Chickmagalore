@@ -1,3 +1,5 @@
+import { roadDistances } from "../distance/index.js";
+import { haversineKm } from "../trip-planner/planner.js";
 import { PublicationStatus, ContentKind, type Prisma } from "@prisma/client";
 import { prisma } from "../../database/prisma.js";
 import { haversineKm } from "../trip-planner/planner.js";
@@ -7,7 +9,6 @@ import { paginated, type Pagination } from "../../utils/pagination.js";
 
 const publicSelect = {
   id: true,
-  destination: { select: { slug: true, name: true } },
   slug: true,
   name: true,
   overview: true,
@@ -19,6 +20,13 @@ const publicSelect = {
   visitMinutes: true,
   tags: true,
   accessNote: true,
+  openingTime: true,
+  closingTime: true,
+  closedDays: true,
+  bestMonths: true,
+  effort: true,
+  familyFriendly: true,
+  visitNote: true,
   latitude: true,
   longitude: true,
   sourceNote: true,
@@ -91,12 +99,41 @@ export async function nearestPlaces(origin: { lat: number; lng: number }, exclud
 }
 
 /** Nearby places (by coordinates) and providers in the same area. Distances are straight-line, not road distances. */
+type Located = { latitude: unknown; longitude: unknown };
+const RADIUS_KM = 30;
+
+/** The closest few within 30 km (or the closest anywhere if none are), then measured by road. */
+async function closest<T extends Located>(origin: { lat: number; lng: number }, items: T[], count: number) {
+  const ranked = items
+    .filter((x) => x.latitude !== null && x.longitude !== null)
+    .map((x) => ({ x, at: { lat: Number(x.latitude), lng: Number(x.longitude) } }))
+    .map((r) => ({ ...r, straight: haversineKm(origin, r.at) }))
+    .sort((a, b) => a.straight - b.straight);
+  const near = ranked.filter((r) => r.straight <= RADIUS_KM);
+  const chosen = (near.length ? near : ranked).slice(0, count);
+  if (!chosen.length) return [];
+  const distances = await roadDistances(origin, chosen.map((r) => r.at));
+  return chosen
+    .map((r, i) => ({ ...r.x, distanceKm: distances[i]!.km, driveMinutes: distances[i]!.minutes, straightLine: distances[i]!.straightLine }))
+    .sort((a, b) => a.distanceKm - b.distanceKm);
+}
+
 export async function getPlaceNearby(slug: string) {
-  const place = await prisma.attraction.findFirst({ where: { slug, status: PublicationStatus.PUBLISHED }, select: { id: true, area: true, latitude: true, longitude: true } });
+  const place = await prisma.attraction.findFirst({ where: { slug, status: PublicationStatus.PUBLISHED }, select: { id: true, latitude: true, longitude: true, destination: { select: { slug: true } } } });
   if (!place) throw AppError.notFound("Place not found");
-  const places = place.latitude !== null && place.longitude !== null ? await nearestPlaces({ lat: Number(place.latitude), lng: Number(place.longitude) }, place.id) : [];
-  const listings = place.area
-    ? await prisma.listing.findMany({ where: { status: "APPROVED", pausedAt: null, area: { equals: place.area, mode: "insensitive" } }, select: listingCardSelect, orderBy: { name: "asc" }, take: 6 })
-    : [];
-  return { places, listings, distanceNote: "Straight-line distance between stored coordinates, not road distance." };
+  const origin = place.latitude !== null && place.longitude !== null ? { lat: Number(place.latitude), lng: Number(place.longitude) } : null;
+  const live = { status: "APPROVED" as const, pausedAt: null };
+  const district = place.destination?.slug;
+
+  const [others, stayPool, transport] = await Promise.all([
+    origin ? prisma.attraction.findMany({ where: { status: PublicationStatus.PUBLISHED, id: { not: place.id }, latitude: { not: null }, longitude: { not: null } }, select: publicSelect, take: 500 }) : [],
+    origin ? prisma.listing.findMany({ where: { ...live, category: { slug: "stays" } }, select: listingCardSelect, take: 500 }) : [],
+    // Transport moves to the visitor, so it is matched by district served, not distance.
+    district ? prisma.listing.findMany({ where: { ...live, category: { slug: "transport" }, OR: [{ servedDistricts: { has: district } }, { destination: { slug: district } }] }, select: listingCardSelect, orderBy: { name: "asc" }, take: 3 }) : [],
+  ]);
+  return {
+    places: origin ? await closest(origin, others, 5) : [],
+    stays: origin ? await closest(origin, stayPool, 3) : [],
+    transport,
+  };
 }

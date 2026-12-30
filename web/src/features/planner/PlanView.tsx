@@ -36,6 +36,12 @@ export function PlanView({ plan, actions }: { plan: Plan; actions?: React.ReactN
   return (
     <Stack spacing={3}>
       {plan.warnings.map((w) => <Alert key={w} severity="warning">{w}</Alert>)}
+      {!!plan.unplaced?.length && (
+        <Alert severity="error">
+          <strong>These added places did not fit:</strong>
+          {plan.unplaced.map((u) => <Box key={u.id}>{u.name}: {u.reason}</Box>)}
+        </Alert>
+      )}
       <Box sx={{ display: "grid", gap: 3, gridTemplateColumns: { xs: "1fr", md: "minmax(0,1fr) 340px" }, alignItems: "start" }}>
         <Box>
           <Tabs value={Math.min(day, plan.days.length - 1)} onChange={(_, v) => setDay(v)} variant="scrollable" aria-label="Itinerary days" sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}>
@@ -48,13 +54,14 @@ export function PlanView({ plan, actions }: { plan: Plan; actions?: React.ReactN
               <Box key={s.place.id} sx={{ display: "flex", gap: 2, py: 1.25 }}>
                 <Box aria-hidden sx={{ width: 30, height: 30, borderRadius: "50%", bgcolor: "primary.main", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, flexShrink: 0 }}>{i + 1}</Box>
                 <Box>
-                  {s.distanceFromPreviousKm !== null && <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>≈ {s.distanceFromPreviousKm} km in a straight line from the previous stop</Typography>}
+                  {s.distanceFromPreviousKm !== null && <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{s.driveMinutes != null ? `${s.distanceFromPreviousKm} km · ${s.driveMinutes} min drive` : `≈ ${s.distanceFromPreviousKm} km in a straight line`}</Typography>}
                   <Typography sx={{ fontWeight: 600 }}><Link href={`/places/${s.place.slug}`}>{s.place.name}</Link></Typography>
-                  <Typography variant="body2" color="text.secondary">{[s.place.area, s.place.visitMinutes ? `about ${formatVisit(s.place.visitMinutes)}` : "visit time not stated"].filter(Boolean).join(" · ")}</Typography>
+                  <Typography variant="body2" color="text.secondary">{[s.arrival && `Arrive ${s.arrival}`, s.place.area, s.visitMinutes ? `${formatVisit(s.visitMinutes)}${s.assumedVisit ? " (assumed)" : ""}` : s.place.visitMinutes ? `about ${formatVisit(s.place.visitMinutes)}` : "visit time not stated"].filter(Boolean).join(" · ")}</Typography>
                   {s.place.accessNote && <Typography variant="body2" sx={{ color: "warning.dark" }}>Note: {s.place.accessNote}</Typography>}
                 </Box>
               </Box>
             ))}
+            {d.returnMinutes != null && <Typography variant="body2" color="text.secondary">Then drive back to your start.</Typography>}
             {d.activities.length > 0 && (
               <Box sx={{ mt: 1.5, pt: 1.5, borderTop: 1, borderColor: "divider" }}>
                 <Typography variant="subtitle2">Guided activities nearby</Typography>

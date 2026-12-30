@@ -10,6 +10,13 @@ export interface Paginated<T> {
   totalPages: number;
 }
 export interface Place {
+  openingTime?: string | null;
+  closingTime?: string | null;
+  closedDays?: string[];
+  bestMonths?: number[];
+  effort?: string | null;
+  familyFriendly?: boolean | null;
+  visitNote?: string | null;
   id: string;
   slug: string;
   name: string;

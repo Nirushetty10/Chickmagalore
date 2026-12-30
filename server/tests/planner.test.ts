@@ -74,8 +74,9 @@ describe("generatePlan: places", () => {
   it("never overfills a day beyond the time cap using known durations", () => {
     const places = [place("a", { visitMinutes: 300 }), place("b", { visitMinutes: 300 }), place("c", { visitMinutes: 120 })];
     const plan = generatePlan(input({ days: 1, pace: "PACKED" }), places, []);
+    // 8 am to 7 pm holds two five-hour visits, not the third.
     expect(plan.days[0]!.knownMinutes).toBeLessThanOrEqual(MAX_DAY_MINUTES);
-    expect(plan.days[0]!.stops.map((s) => s.place.id)).toEqual(["A".toLowerCase(), "c"]);
+    expect(plan.days[0]!.stops.map((s) => s.place.id)).toEqual(["a", "b"]);
     expect(plan.warnings.join(" ")).toMatch(/did not fit/);
   });
 
