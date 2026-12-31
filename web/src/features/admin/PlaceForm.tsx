@@ -81,7 +81,7 @@ export function PlaceForm({ id }: { id?: string }) {
   const existing = useAdminItem<PlaceRecord>("places", id ?? "");
   if (id && existing.isPending) return <Skeleton variant="rounded" height={320} />;
   if (id && existing.error) return <Alert severity="error">{toApiError(existing.error).message}</Alert>;
-  return <PlaceFormBody id={id} initial={existing.data ? toValues(existing.data) : EMPTY} />;
+  return <PlaceFormBody id={id} initial={id && existing.data ? toValues(existing.data) : EMPTY} />;
 }
 
 function PlaceFormBody({ id, initial }: { id?: string; initial: PlaceFormValues }) {

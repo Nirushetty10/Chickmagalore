@@ -3,6 +3,26 @@ import { useEffect, useState } from "react";
 import Box from "@mui/material/Box";
 
 const INTERVAL_MS = 5000;
+const TURN_MS = 2500;
+
+// Cards share one timer and take turns, so only one of them slides at any moment.
+const queue: (() => void)[] = [];
+let timer: ReturnType<typeof setInterval> | undefined;
+
+function takeTurns(next: () => void) {
+  queue.push(next);
+  timer ??= setInterval(() => {
+    const first = queue.shift()!;
+    queue.push(first);
+    first();
+  }, TURN_MS);
+  return () => {
+    queue.splice(queue.indexOf(next), 1);
+    if (queue.length) return;
+    clearInterval(timer);
+    timer = undefined;
+  };
+}
 
 /** Slowly sliding photos. One image renders as a plain picture: no motion, no dots. */
 export function ImageCarousel({ images, alt, height, dots = false }: { images: string[]; alt: string; height: number | string | object; dots?: boolean }) {
@@ -14,9 +34,12 @@ export function ImageCarousel({ images, alt, height, dots = false }: { images: s
   useEffect(() => {
     // Respect the visitor's reduced-motion setting.
     if (!many || paused || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const t = setInterval(() => setIndex((n) => n + 1), INTERVAL_MS);
+    const next = () => setIndex((n) => n + 1);
+    // Carousels with dots (hero, listing photos) stand alone and keep their own timer.
+    if (!dots) return takeTurns(next);
+    const t = setInterval(next, INTERVAL_MS);
     return () => clearInterval(t);
-  }, [many, paused]);
+  }, [many, paused, dots]);
 
   return (
     <Box onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} sx={{ position: "relative", overflow: "hidden", height, bgcolor: "#7FB696" }}>

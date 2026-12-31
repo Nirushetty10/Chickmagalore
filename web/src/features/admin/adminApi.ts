@@ -18,7 +18,7 @@ export const useAdminList = <T,>(resource: "places" | "guides" | "audit-logs" | 
   });
 
 export const useAdminItem = <T,>(resource: "places" | "guides", id: string) =>
-  useQuery({ queryKey: ["admin", resource, "item", id], queryFn: async () => (await api.get<T>(`/admin/${resource}/${id}`)).data });
+  useQuery({ queryKey: ["admin", resource, "item", id], enabled: !!id, queryFn: async () => (await api.get<T>(`/admin/${resource}/${id}`)).data });
 
 export const useLookup = <T,>(path: "destinations" | "authors") =>
   useQuery({ queryKey: ["admin", path], queryFn: async () => (await api.get<{ items: T[] }>(`/admin/${path}`)).data.items });
