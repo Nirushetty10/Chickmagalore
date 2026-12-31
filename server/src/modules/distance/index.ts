@@ -5,6 +5,7 @@ import { createRoadDistances, pointKey, type Point } from "./road.js";
 export const roadDistances = createRoadDistances({
   apiKey: process.env.ORS_API_KEY,
   fetcher: (...args) => fetch(...args),
+  warn: (message) => console.warn(message),
   read: (fromKey, toKeys) => prisma.routeDistance.findMany({ where: { fromKey, toKey: { in: toKeys } } }),
   write: async (fromKey, rows) => { await prisma.routeDistance.createMany({ data: rows.map((r) => ({ fromKey, ...r })), skipDuplicates: true }); },
 });

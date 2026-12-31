@@ -12,7 +12,7 @@ import { MediaCard } from "./MediaCard";
 export type NearbyPlace = Place & { distanceKm: number; driveMinutes?: number | null };
 
 /** Road distance and drive time where known, otherwise a labelled straight line. */
-export function NearbyPlaces({ places, title = "Nearby places" }: { places: NearbyPlace[]; title?: string }) {
+export function NearbyPlaces({ places, title = "Suggested places" }: { places: NearbyPlace[]; title?: string }) {
   if (places.length === 0) return null;
   return (
     <Box component="section" sx={{ mt: 5 }}>

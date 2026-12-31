@@ -9,11 +9,13 @@ export interface Deps {
   fetcher: typeof fetch;
   read: (fromKey: string, toKeys: string[]) => Promise<CacheRow[]>;
   write: (fromKey: string, rows: CacheRow[]) => Promise<void>;
+  /** Says why road figures are missing. */
+  warn?: (message: string) => void;
 }
 
 export const pointKey = (p: Point) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
 const round = (km: number) => Math.round(km * 10) / 10;
-const URL = "https://api.openrouteservice.org/v2/matrix/driving-car";
+const URL = "https://api.heigit.org/openrouteservice/v2/matrix/driving-car";
 
 export function createRoadDistances(deps: Deps) {
   let pausedUntil = 0; // set after the daily or per-minute limit is hit
@@ -27,6 +29,7 @@ export function createRoadDistances(deps: Deps) {
     } catch { /* a cache failure must not break the page */ }
 
     const missing = [...new Map(tos.map((p, i) => [keys[i]!, p])).entries()].filter(([k]) => !known.has(k));
+    if (missing.length && !deps.apiKey) deps.warn?.("Road distances are off: ORS_API_KEY is not set");
     if (missing.length && deps.apiKey && Date.now() >= pausedUntil) {
       try {
         const res = await deps.fetcher(URL, {
@@ -42,6 +45,7 @@ export function createRoadDistances(deps: Deps) {
           signal: AbortSignal.timeout(5000),
         });
         if (res.status === 429 || res.status === 403) pausedUntil = Date.now() + 10 * 60_000;
+        if (!res.ok) deps.warn?.(`Routing service answered ${res.status}`);
         if (res.ok) {
           const data = (await res.json()) as { distances?: (number | null)[][]; durations?: (number | null)[][] };
           const rows = missing.flatMap(([toKey], i) => {
@@ -49,10 +53,13 @@ export function createRoadDistances(deps: Deps) {
             const seconds = data.durations?.[0]?.[i];
             return typeof km === "number" && typeof seconds === "number" ? [{ toKey, km: round(km), minutes: Math.round(seconds / 60) }] : [];
           });
+          if (rows.length < missing.length) deps.warn?.(`No road route for ${missing.length - rows.length} of ${missing.length} points from ${fromKey}`);
           rows.forEach((r) => known.set(r.toKey, r));
           await deps.write(fromKey, rows).catch(() => {});
         }
-      } catch { /* network error or timeout: fall back below */ }
+      } catch (error) {
+        deps.warn?.(`Routing request failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
     }
 
     return tos.map((p, i) => {

@@ -1,6 +1,7 @@
 /** Turns places into timed days. Pure and deterministic: travel times come from the caller. */
 export const DAY_START = 8 * 60;
 export const DAY_END = 19 * 60;
+/** Driving between places in one day. The drive from and back to the start point is not counted. */
 export const MAX_DRIVE = 4 * 60;
 export const ASSUMED_VISIT = 60;
 const DAY_CODES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
@@ -49,16 +50,17 @@ function fill<P extends SchedulePlace>(o: Options<P>, perDay: number) {
     const attempt = (p: P) => {
       if (closedOn(p, date)) return null;
       const leg = here ? o.travel(here, p) : { km: null, minutes: 0, known: false };
+      const counted = here === o.start ? 0 : leg.minutes;
       const arrival = Math.max(now + leg.minutes, clock(p.openingTime, DAY_START));
       const visitMinutes = p.visitMinutes ?? ASSUMED_VISIT;
       const leave = arrival + visitMinutes;
-      if (leave > Math.min(DAY_END, clock(p.closingTime, DAY_END)) || driven + leg.minutes > MAX_DRIVE) return null;
+      if (leave > Math.min(DAY_END, clock(p.closingTime, DAY_END)) || driven + counted > MAX_DRIVE) return null;
       if (o.start) {
         // The way home must still be possible: today on the last day, otherwise on the days left.
         const home = o.travel(p, o.start).minutes;
-        if (last ? leave + home > DAY_END || driven + leg.minutes + home > MAX_DRIVE : home > (o.days - d) * MAX_DRIVE) return null;
+        if (last ? leave + home > DAY_END : home > DAY_END - DAY_START) return null;
       }
-      return { leg, arrival, visitMinutes, leave };
+      return { leg, counted, arrival, visitMinutes, leave };
     };
 
     // Places without coordinates cannot be ranked by distance, so they come last.
@@ -72,7 +74,7 @@ function fill<P extends SchedulePlace>(o: Options<P>, perDay: number) {
       const { p, a } = next;
       visits.push({ place: p, arrival: a!.arrival, visitMinutes: a!.visitMinutes, assumedVisit: p.visitMinutes === null, km: a!.leg.km, driveMinutes: a!.leg.known ? a!.leg.minutes : null });
       now = a!.leave;
-      driven += a!.leg.minutes;
+      driven += a!.counted;
       here = p;
       required = required.filter((x) => x !== p);
       optional = optional.filter((x) => x !== p);
@@ -81,9 +83,8 @@ function fill<P extends SchedulePlace>(o: Options<P>, perDay: number) {
     let returnMinutes: number | null = null;
     if (last && o.start && here && here !== o.start) {
       returnMinutes = o.travel(here, o.start).minutes;
-      driven += returnMinutes;
     }
-    days.push({ date, visits, driveMinutes: driven, returnMinutes });
+    days.push({ date, visits, driveMinutes: visits.reduce((sum, v) => sum + (v.driveMinutes ?? 0), returnMinutes ?? 0), returnMinutes });
   }
 
   const dates = days.map((x) => x.date);
@@ -91,7 +92,7 @@ function fill<P extends SchedulePlace>(o: Options<P>, perDay: number) {
     const there = o.start ? o.travel(o.start, p).minutes : 0;
     const open = clock(p.closingTime, DAY_END) - clock(p.openingTime, DAY_START);
     const reason = dates.every((x) => closedOn(p, x)) ? "It is closed on every day of this trip."
-      : there > MAX_DRIVE || (o.days === 1 && there * 2 > MAX_DRIVE) ? "It is too far from your start point within 4 hours of driving a day."
+      : there > DAY_END - DAY_START || (o.days === 1 && there * 2 + (p.visitMinutes ?? ASSUMED_VISIT) > DAY_END - DAY_START) ? "It is too far from your start point to fit between 8 am and 7 pm."
       : (p.visitMinutes ?? ASSUMED_VISIT) > open ? "The visit is longer than its opening hours."
       : "There is no room left. Add a day or choose a faster pace.";
     return { id: p.id, name: p.name, reason };

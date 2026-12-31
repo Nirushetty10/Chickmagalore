@@ -8,17 +8,16 @@ import Container from "@mui/material/Container";
 import Typography from "@mui/material/Typography";
 import OpenInNew from "@mui/icons-material/OpenInNew";
 import PlaceOutlined from "@mui/icons-material/PlaceOutlined";
-import Schedule from "@mui/icons-material/Schedule";
 import { ListingCard } from "@/components/ListingCard";
 import { Crumbs } from "@/components/ui/Crumbs";
 import { NearbyPlaces, type NearbyPlace } from "@/components/ui/NearbyPlaces";
 import { placeImages } from "@/lib/place-images";
 import { AddToPlanButton } from "@/features/plan/PlanButtons";
 import { PlacesMap } from "@/components/ui/PlacesMap";
+import { PhotoMosaic } from "@/components/ui/PhotoMosaic";
+import { SERIF } from "@/theme";
 import { visitFacts } from "@/lib/visit-facts";
 import { distanceLabel } from "@/lib/distance";
-import { PageHero } from "@/components/ui/PageHero";
-import { PromoCard } from "@/components/ui/SidePanels";
 import { TagIcon } from "@/components/ui/TagIcon";
 import { FavoriteButton } from "@/features/favorites/FavoriteButton";
 import { fetchContent, tryFetchContent, type Listing, type Place } from "@/lib/content-api";
@@ -26,6 +25,8 @@ import { tagLabel } from "@/lib/categories";
 import { formatVisit } from "@/lib/format";
 import { mapsUrl } from "@/lib/maps";
 import { SITE_URL, metaDescription, safeJsonLd } from "@/lib/seo";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export const dynamic = "force-dynamic";
 
@@ -52,75 +53,91 @@ export default async function PlacePage({ params }: Props) {
     ...(place.overview ? { description: place.overview } : {}),
     ...(place.latitude && place.longitude ? { geo: { "@type": "GeoCoordinates", latitude: place.latitude, longitude: place.longitude } } : {}),
   };
+  const facts = [["Visit time", place.visitMinutes ? formatVisit(place.visitMinutes) : ""], ...visitFacts(place).filter(([l]) => ["Hours", "Effort", "Family friendly"].includes(l))].filter(([, v]) => v);
+  const practical = visitFacts(place).filter(([l]) => ["Closed on", "Parking and last walk"].includes(l));
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
-      <PageHero
-        size="lg"
-        slides={placeImages(place)}
-        top={<Crumbs light items={[{ label: "Home", href: "/" }, { label: "Places", href: "/places" }, { label: place.name }]} />}
-        title={place.name}
-        subtitle={place.area ?? undefined}
-      >
-        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center", "& .MuiButton-root": { bgcolor: "rgba(255,255,255,.92)", px: 1.5, "&:hover": { bgcolor: "#fff" } } }}>
-          <AddToPlanButton place={{ id: place.id, slug: place.slug, name: place.name }} />
-          {place.tags.map((t) => <Chip key={t} icon={<TagIcon tag={t} />} label={tagLabel(t)} sx={{ bgcolor: "rgba(255,255,255,.92)" }} />)}
-          <FavoriteButton attractionSlug={place.slug} label={place.name} redirectTo={`/places/${place.slug}`} />
-        </Box>
-      </PageHero>
-
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        {(place.visitMinutes || place.area) && (
-          <Box sx={{ display: "flex", gap: 4, flexWrap: "wrap", p: 2.5, mb: 4, bgcolor: "background.paper", borderRadius: 4, boxShadow: "0 2px 14px rgba(28,40,34,0.08)" }}>
-            {place.visitMinutes && <Fact icon={<Schedule />} label="Visit duration" value={formatVisit(place.visitMinutes)} />}
-            {place.area && <Fact icon={<PlaceOutlined />} label="Area" value={place.area} />}
-          </Box>
-        )}
-
-        <Box sx={{ display: "grid", gap: 4, gridTemplateColumns: { xs: "1fr", md: "minmax(0,1fr) 320px" }, alignItems: "start" }}>
+      <Container maxWidth="lg" sx={{ py: 3 }}>
+        <Crumbs items={[{ label: "Home", href: "/" }, { label: "Places", href: "/places" }, { label: place.name }]} />
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 2, my: 2 }}>
           <Box>
-            <Typography variant="h4" component="h2" gutterBottom>Overview</Typography>
-            {place.overview ? <Typography sx={{ whiteSpace: "pre-line" }}>{place.overview}</Typography> : <Typography color="text.secondary">An overview has not been added yet.</Typography>}
-            {visitFacts(place).length > 0 && (
-              <Box component="dl" sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "180px 1fr" }, gap: 1, mt: 3, mb: 0, "& dd": { m: 0 } }}>
-                {visitFacts(place).map(([label, value]) => [
-                  <Typography component="dt" key={label} color="text.secondary">{label}</Typography>,
-                  <Typography component="dd" key={`${label}-value`}>{value}</Typography>,
-                ])}
+            <Typography variant="h1" sx={{ fontSize: { xs: 36, md: 56 }, lineHeight: 1.05 }}>{place.name}</Typography>
+            <Typography color="text.secondary" sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 1 }}><PlaceOutlined fontSize="small" aria-hidden />{[place.area, place.destination.name].filter(Boolean).join(", ")}</Typography>
+          </Box>
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+            <AddToPlanButton place={{ id: place.id, slug: place.slug, name: place.name }} />
+            <FavoriteButton attractionSlug={place.slug} label={place.name} redirectTo={`/places/${place.slug}`} />
+          </Box>
+        </Box>
+        <PhotoMosaic images={placeImages(place)} alt={place.name} />
+        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 2 }}>
+          {place.tags.map((t) => <Chip key={t} icon={<TagIcon tag={t} />} label={tagLabel(t)} variant="outlined" />)}
+        </Box>
+
+        <Box sx={{ display: "grid", gap: { xs: 3, md: 6 }, gridTemplateColumns: { xs: "1fr", md: "minmax(0,1fr) 340px" }, alignItems: "start", mt: 4 }}>
+          <Box>
+            {facts.length > 0 && (
+              <Box component="dl" sx={{ display: "flex", flexWrap: "wrap", columnGap: 6, rowGap: 2, m: 0, pb: 3, mb: 3, borderBottom: 1, borderColor: "divider" }}>
+                {facts.map(([label, value]) => (
+                  <Box key={label}>
+                    <Typography component="dt" variant="body2" color="text.secondary">{label}</Typography>
+                    <Typography component="dd" sx={{ m: 0, fontFamily: SERIF, fontSize: 24 }}>{value}</Typography>
+                  </Box>
+                ))}
               </Box>
             )}
-            {place.accessNote && <Alert severity="warning" sx={{ mt: 3 }}><strong>Good to know:</strong> {place.accessNote}</Alert>}
+            <Typography variant="h4" component="h2" gutterBottom>Overview</Typography>
+            {place.overview ? <Typography sx={{ whiteSpace: "pre-line", fontSize: 17, lineHeight: 1.75 }}>{place.overview}</Typography> : <Typography color="text.secondary">An overview has not been added yet.</Typography>}
+
+            {!!place.bestMonths?.length && (
+              <Box sx={{ mt: 4 }}>
+                <Typography variant="h5" component="h2" gutterBottom>When to go</Typography>
+                <Box component="ul" aria-label="Best months are highlighted" sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(6, 1fr)", sm: "repeat(12, 1fr)" }, gap: 0.5, p: 0, m: 0, listStyle: "none" }}>
+                  {MONTHS.map((m, i) => {
+                    const best = place.bestMonths!.includes(i + 1);
+                    return <Box component="li" key={m} aria-label={best ? `${m}, recommended` : m} sx={{ py: 1.25, textAlign: "center", borderRadius: 2, fontSize: 13, fontWeight: best ? 700 : 400, bgcolor: best ? "primary.main" : "action.hover", color: best ? "#fff" : "text.secondary" }}>{m}</Box>;
+                  })}
+                </Box>
+              </Box>
+            )}
+
+            {(practical.length > 0 || place.accessNote) && (
+              <Box sx={{ mt: 4 }}>
+                <Typography variant="h5" component="h2" gutterBottom>Before you go</Typography>
+                {practical.map(([label, value]) => <Typography key={label} sx={{ mb: 1.5 }}><strong>{label}:</strong> {value}</Typography>)}
+                {place.accessNote && <Alert severity="warning">{place.accessNote}</Alert>}
+              </Box>
+            )}
             {place.lastVerifiedAt && (
               <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 3 }}>
                 Last verified {new Date(place.lastVerifiedAt).toLocaleDateString("en-IN")}{place.sourceNote ? ` · Source: ${place.sourceNote}` : ""}
               </Typography>
             )}
           </Box>
-          <Box sx={{ display: "grid", gap: 3 }}>
+
+          <Box sx={{ position: { md: "sticky" }, top: 96, p: 2, bgcolor: "background.paper", borderRadius: 5, boxShadow: "0 2px 14px rgba(28,40,34,0.08)" }}>
             {place.latitude && place.longitude && (
-              <Box sx={{ p: 3, bgcolor: "background.paper", borderRadius: 4, boxShadow: "0 2px 14px rgba(28,40,34,0.08)" }}>
-                <Typography variant="h6" component="h2" gutterBottom>Location</Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{[place.area, place.destination.name].filter(Boolean).join(", ")}</Typography>
-                <Box sx={{ mb: 1.5 }}><PlacesMap places={[place]} height={220} /></Box>
-                <Button href={mapsUrl(place.latitude, place.longitude)} target="_blank" rel="noopener noreferrer" variant="outlined" endIcon={<OpenInNew />}>Open in Google Maps</Button>
-              </Box>
+              <>
+                <PlacesMap places={[place]} height={260} />
+                <Button fullWidth href={mapsUrl(place.latitude, place.longitude)} target="_blank" rel="noopener noreferrer" variant="outlined" endIcon={<OpenInNew />} sx={{ my: 1.5 }}>Open in Google Maps</Button>
+              </>
             )}
-            <PromoCard title={`Add ${place.name} to your trip`} text="Include it in a free itinerary with stays, transport and experiences." cta="Open Trip Planner" />
+            <Button fullWidth component={Link} href="/plan-your-trip" variant="contained" size="large">Open Trip Planner</Button>
           </Box>
         </Box>
 
         <NearbyPlaces places={nearby?.places ?? []} />
         {[
-          { title: "Nearby stays", items: nearby?.stays ?? [], href: "/stays", more: "Browse all stays" },
+          { title: "Suggested stays", items: nearby?.stays ?? [], href: "/stays", more: "Browse all stays" },
           { title: "Transport serving this district", items: nearby?.transport ?? [], href: "/transport", more: "Browse all transport" },
         ].filter((group) => group.items.length > 0).map((group) => (
           <Box component="section" key={group.title} sx={{ mt: 5 }}>
             <Typography variant="h5" component="h2" sx={{ mb: 2 }}>{group.title}</Typography>
-            <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(3, 1fr)" } }}>
+            <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(4, 1fr)" } }}>
               {group.items.map((l) => (
                 <Box key={l.slug}>
-                  <ListingCard listing={l} />
-                  {"distanceKm" in l && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{distanceLabel(l as NearStay)}</Typography>}
+                  <ListingCard listing={l} distance={"distanceKm" in l ? distanceLabel(l as NearStay) : ""} />
                 </Box>
               ))}
             </Box>
@@ -129,14 +146,5 @@ export default async function PlacePage({ params }: Props) {
         ))}
       </Container>
     </>
-  );
-}
-
-function Fact({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
-  return (
-    <Box sx={{ display: "flex", gap: 1.5, alignItems: "center" }}>
-      <Box aria-hidden sx={{ width: 40, height: 40, borderRadius: 2, bgcolor: "secondary.light", color: "primary.dark", display: "grid", placeItems: "center" }}>{icon}</Box>
-      <Box><Typography variant="caption" color="text.secondary">{label}</Typography><Typography fontWeight={600}>{value}</Typography></Box>
-    </Box>
   );
 }

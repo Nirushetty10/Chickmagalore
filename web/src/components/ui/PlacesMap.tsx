@@ -23,7 +23,7 @@ function popupFor(p: MapPlace) {
 }
 
 /** MapLibre map with OpenFreeMap tiles. Map credits stay visible. The page's list works without it. */
-export function PlacesMap({ places, numbered = false, route = false, height = 420 }: { places: MapPlace[]; numbered?: boolean; route?: boolean; height?: number }) {
+export function PlacesMap({ places, numbered = false, route = false, height = 420 }: { places: MapPlace[]; numbered?: boolean; route?: boolean; height?: number | { xs: number; md: number } }) {
   const box = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   const key = JSON.stringify(places.map((p) => [p.id, p.latitude, p.longitude]));
@@ -66,5 +66,11 @@ export function PlacesMap({ places, numbered = false, route = false, height = 42
   }, [key, numbered, route]);
 
   if (failed) return <Alert severity="info">The map couldn’t load. All places are still in the list.</Alert>;
-  return <Box ref={box} role="region" aria-label="Map of places" sx={{ height, borderRadius: 4, overflow: "hidden" }} />;
+  const unmapped = places.filter((p) => !p.latitude || !p.longitude).length;
+  return (
+    <>
+      <Box ref={box} role="region" aria-label="Map of places" sx={{ height, borderRadius: 4, overflow: "hidden" }} />
+      {unmapped > 0 && <Alert severity="info" sx={{ mt: 1 }}>{unmapped === 1 ? "1 place has" : `${unmapped} places have`} no map location yet, so no pin is shown.</Alert>}
+    </>
+  );
 }

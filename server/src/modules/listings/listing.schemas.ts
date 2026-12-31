@@ -63,7 +63,7 @@ export const publicListQuery = z.object({
   maxPrice: z.coerce.number().positive().optional(),
   q: z.string().trim().max(100).optional(),
   verified: z.enum(["true"]).optional(),
-  sort: z.enum(["newest", "name", "price_asc"]).default("newest"),
+  sort: z.enum(["recommended", "newest", "name", "price_asc"]).default("recommended"),
 });
 
 export const adminListingQuery = z.object({

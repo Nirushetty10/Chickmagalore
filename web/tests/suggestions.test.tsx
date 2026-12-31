@@ -9,7 +9,7 @@ vi.mock("@/services/api", () => ({ api: { post: async () => ({ data: { items: [{
 describe("Suggestions", () => {
   it("shows the reason and adds to the day being viewed", async () => {
     const onAdd = vi.fn();
-    render(<QueryClientProvider client={new QueryClient()}><Suggestions day={2} onAdd={onAdd} request={{ interests: [], children: 0, pace: "BALANCED", days: 2, startDate: null, start: null, placeIds: [] }} /></QueryClientProvider>);
+    render(<QueryClientProvider client={new QueryClient()}><Suggestions day={2} onAdd={onAdd} request={{ interests: [], children: 0, pace: "BALANCED", days: 2, startDate: null, start: null, placeIds: [], day: { number: 2, stops: [], from: null } }} /></QueryClientProvider>);
     expect(await screen.findByText("Waterfalls, 6 km from your last stop")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Add Falls to day 2" }));
     expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ id: "f" }));

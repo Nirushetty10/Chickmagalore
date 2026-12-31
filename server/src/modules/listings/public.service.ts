@@ -1,3 +1,4 @@
+import { byScore, stayQuality } from "../places/ranking.js";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/AppError.js";
@@ -26,7 +27,7 @@ export interface PublicListQuery {
   subtype?: string;
   minGuests?: number;
   maxPrice?: number;
-  sort: "newest" | "name" | "price_asc";
+  sort: "recommended" | "newest" | "name" | "price_asc";
 }
 
 export async function listPublic(q: PublicListQuery) {
@@ -44,6 +45,11 @@ export async function listPublic(q: PublicListQuery) {
   };
   const orderBy: Prisma.ListingOrderByWithRelationInput[] =
     q.sort === "name" ? [{ name: "asc" }] : q.sort === "price_asc" ? [{ priceFrom: { sort: "asc", nulls: "last" } }, { name: "asc" }] : [{ createdAt: "desc" }];
+  if (q.sort === "recommended") {
+    const all = await prisma.listing.findMany({ where, select: listingCardSelect, orderBy: { name: "asc" }, take: 500 });
+    const start = (q.page - 1) * q.pageSize;
+    return paginated(byScore(all, stayQuality).slice(start, start + q.pageSize), all.length, q);
+  }
   const [items, total] = await prisma.$transaction([
     prisma.listing.findMany({ where, select: listingCardSelect, orderBy, skip: (q.page - 1) * q.pageSize, take: q.pageSize }),
     prisma.listing.count({ where }),

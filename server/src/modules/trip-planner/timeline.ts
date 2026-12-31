@@ -56,7 +56,8 @@ export async function timeline(input: TimelineBody) {
       const arrival = p.openingTime ? Math.max(reached, clock(p.openingTime)) : reached;
       const visitMinutes = p.visitMinutes ?? ASSUMED_VISIT;
       const leave = arrival + visitMinutes;
-      driven += drive.planning;
+      const fromStart = here === input.start;
+      if (!fromStart) driven += drive.planning;
 
       const warnings: string[] = [];
       if (weekday && p.closedDays.includes(weekday)) warnings.push("Closed on this day of the week.");
@@ -64,7 +65,7 @@ export async function timeline(input: TimelineBody) {
       if (p.closingTime && arrival >= clock(p.closingTime)) warnings.push(`You would arrive after it closes at ${p.closingTime}.`);
       else if (p.closingTime && leave > clock(p.closingTime)) warnings.push(`It closes at ${p.closingTime}, before your visit would end.`);
       if (leave > DAY_END) warnings.push("This runs past 7 pm.");
-      if (drive.planning > 0 && driven > MAX_DRIVE) warnings.push("This takes the day past 4 hours of driving.");
+      if (!fromStart && drive.planning > 0 && driven > MAX_DRIVE) warnings.push("This takes the day past 4 hours of driving.");
       if (!at) warnings.push("No map location is stored, so the drive is not counted.");
       if (p.excludeFromPlanner) warnings.push("This place has a known restriction. Check before you go.");
       if (p.accessNote) warnings.push(p.accessNote);
@@ -82,7 +83,6 @@ export async function timeline(input: TimelineBody) {
       const arrival = now + drive.planning;
       home = { arrival: time(arrival), km: drive.km, driveMinutes: drive.driveMinutes, straightLine: drive.straightLine };
       if (arrival > DAY_END) dayWarnings.push("The drive back gets you in after 7 pm.");
-      if (driven + drive.planning > MAX_DRIVE) dayWarnings.push("With the drive back, this day is over 4 hours of driving.");
     }
 
     let stay = null;

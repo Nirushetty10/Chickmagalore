@@ -172,7 +172,7 @@ export function generatePlan(input: PlanInput, allPlaces: PlannerPlace[], allLis
     warnings.push(`Only ${matching.length} published place${matching.length === 1 ? "" : "s"} match your interests, so some time is left free.`);
   }
   if (matching.length > wanted) assumptions.push(`The ${input.pace.toLowerCase()} pace allows up to ${perDay} places a day; ${matching.length - wanted} more matching places were left out.`);
-  assumptions.push("Days run 8 am to 7 pm with at most 4 hours of driving.");
+  assumptions.push("Days run 8 am to 7 pm with at most 4 hours of driving between places. The drive from and back to your start is extra.");
 
   const start = input.start ? { id: "start", ...input.start } : null;
   const result = schedule({ days: input.days, perDay, start, startDate: input.startDate ?? null, required, optional, travel });
@@ -197,7 +197,7 @@ export function generatePlan(input: PlanInput, allPlaces: PlannerPlace[], allLis
 
   const placed = days.flatMap((d) => d.stops.map((s) => s.place));
   if (input.start && placed.length === 0 && (matching.length > 0 || required.length > 0)) {
-    warnings.push(`Nothing fits within a day's hours and 4 hours of driving from ${input.start.name}. Try a closer start point or leave it unchosen.`);
+    warnings.push(`Nothing fits between 8 am and 7 pm with the drive from ${input.start.name}. Try adding a day or choosing a closer start point.`);
   }
   if (placed.some((p) => p.visitMinutes === null)) assumptions.push("Some places have no stored visit duration, so 60 minutes is assumed and marked.");
   if (placed.length > 1 && days.every((d) => d.stops.every((s) => s.distanceFromPreviousKm === null))) {

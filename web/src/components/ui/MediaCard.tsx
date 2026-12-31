@@ -35,10 +35,10 @@ interface Props {
 export function MediaCard({ href, title, imageUrl, imageAlt, fallbackIcon, badge, verified, location, description, chips = [], tags = [], price, priceNote, cta = "View Details", favorite, imageHeight = 168 }: Props) {
   return (
     <Card sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
-      <Box sx={{ position: "relative", height: imageHeight, bgcolor: "#CFE6D6", background: imageUrl ? undefined : "linear-gradient(135deg,#BFE3CB 0%,#7FB696 55%,#3F7C5C 100%)", display: "grid", placeItems: "center", color: "rgba(255,255,255,.85)" }}>
+      <Box sx={{ position: "relative", height: imageHeight, flexShrink: 0, overflow: "hidden", bgcolor: "#CFE6D6", background: imageUrl ? undefined : "linear-gradient(135deg,#BFE3CB 0%,#7FB696 55%,#3F7C5C 100%)", display: "grid", placeItems: "center", color: "rgba(255,255,255,.85)" }}>
         {imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={imageUrl} alt={imageAlt ?? ""} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+          <img src={imageUrl} alt={imageAlt ?? ""} loading="lazy" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
         ) : (
           <Box aria-hidden sx={{ "& svg": { fontSize: 56 } }}>{fallbackIcon}</Box>
         )}

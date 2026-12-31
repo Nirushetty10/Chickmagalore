@@ -27,7 +27,6 @@ export function Destinations({ places, where = "Karnataka", allHref = "/places" 
     <Box component="section" aria-labelledby="places-heading">
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 1, mb: 1.5 }}>
         <Box>
-          <Typography variant="overline" color="primary">Top places</Typography>
           <Typography id="places-heading" variant="h4" component="h2" sx={{ fontSize: 28 }}>Popular Destinations</Typography>
           <Typography color="text.secondary">Explore the most beautiful and unique places in {where}</Typography>
         </Box>

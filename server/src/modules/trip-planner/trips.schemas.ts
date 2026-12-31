@@ -63,6 +63,8 @@ export const suggestBody = z
     startDate: timelineBody.shape.startDate,
     start: timelineBody.shape.start,
     placeIds: z.array(z.string().uuid()).max(MAX_DAYS * MAX_STOPS_PER_DAY).default([]),
+    /** The day being filled: its places in order, and where the previous day ended. */
+    day: z.object({ number: z.number().int().min(1).max(MAX_DAYS), stops: z.array(z.string().uuid()).max(MAX_STOPS_PER_DAY), from: z.string().uuid().nullable().default(null) }).strict(),
     districts: z.array(z.string().regex(/^[a-z-]{2,60}$/)).max(5).default([]),
   })
   .strict();

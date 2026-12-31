@@ -97,8 +97,18 @@ function Editor() {
           <Suggestions
             day={trip.itinerary[mapDay].dayNumber}
             busy={run.isPending}
-            onAdd={(s) => run.mutate(() => api.post(`/trips/${id}/itinerary-stops`, { dayNumber: trip.itinerary[mapDay]!.dayNumber, kind: "PLACE", attractionId: s.id }))}
+            onAdd={(s) => {
+              // The slot is counted in places; other items (stays, notes) keep their own rows.
+              const stops = trip.itinerary[mapDay]!.stops;
+              const next = stops.filter(isTimed)[s.position ?? -1];
+              run.mutate(() => api.post(`/trips/${id}/itinerary-stops`, { dayNumber: trip.itinerary[mapDay]!.dayNumber, kind: "PLACE", attractionId: s.id, ...(next && { position: stops.indexOf(next) }) }));
+            }}
             request={{
+              day: {
+                number: trip.itinerary[mapDay].dayNumber,
+                stops: trip.itinerary[mapDay].stops.filter(isTimed).map((s) => s.attraction!.id!),
+                from: trip.itinerary.slice(0, mapDay).flatMap((d) => d.stops.filter(isTimed)).at(-1)?.attraction?.id ?? null,
+              },
               interests: trip.interests ?? [],
               children: trip.children,
               pace: trip.pace ?? "BALANCED",

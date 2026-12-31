@@ -86,7 +86,7 @@ export function Planner() {
     if (!result) return;
     if (!readPicked().some((p) => p.id === s.id)) togglePicked(s);
     const added = { place: s, distanceFromPreviousKm: null };
-    setResult({ ...result, plan: { ...result.plan, days: result.plan.days.map((d, i) => (i === day ? { ...d, stops: [...d.stops, added] } : d)), unplaced: result.plan.unplaced?.filter((u) => u.id !== s.id) } });
+    setResult({ ...result, plan: { ...result.plan, days: result.plan.days.map((d, i) => (i === day ? { ...d, stops: [...d.stops.slice(0, s.position ?? d.stops.length), added, ...d.stops.slice(s.position ?? d.stops.length)] } : d)), unplaced: result.plan.unplaced?.filter((u) => u.id !== s.id) } });
     setEdited(true);
   };
   const save = useMutation({
@@ -196,6 +196,11 @@ export function Planner() {
                   busy={result.plan.days[day]!.stops.length >= 12}
                   onAdd={(s) => addSuggestion(day, s)}
                   request={{
+                    day: {
+                      number: day + 1,
+                      stops: result.plan.days[day]!.stops.map((s) => s.place.id),
+                      from: result.plan.days.slice(0, day).flatMap((d) => d.stops).at(-1)?.place.id ?? null,
+                    },
                     interests: result.prefs.interests,
                     children: result.prefs.children,
                     pace: result.prefs.pace,

@@ -23,15 +23,14 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("GET /places", () => {
   it("queries only PUBLISHED attractions and paginates", async () => {
-    m.attraction.findMany.mockResolvedValue([{ slug: "a", name: "A" }]);
-    m.attraction.count.mockResolvedValue(25);
+    m.attraction.findMany.mockResolvedValue(Array.from({ length: 25 }, (_, i) => ({ slug: `p${i}`, name: `P${String(i).padStart(2, "0")}`, tags: [] })));
     const res = await request(app).get("/api/v1/places?page=2&pageSize=10");
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ page: 2, pageSize: 10, total: 25, totalPages: 3 });
     const args = m.attraction.findMany.mock.calls[0]![0];
     expect(args.where).toEqual({ status: "PUBLISHED" });
-    expect(args.skip).toBe(10);
-    expect(args.take).toBe(10);
+    expect(args.take).toBe(500);
+    expect(res.body.items.map((p: { slug: string }) => p.slug)).toEqual(Array.from({ length: 10 }, (_, i) => `p${i + 10}`));
   });
 
   it("rejects an oversized page size", async () => {

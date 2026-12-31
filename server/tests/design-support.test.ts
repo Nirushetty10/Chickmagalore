@@ -71,7 +71,7 @@ describe("GET /trips counts", () => {
 });
 
 describe("place filters", () => {
-  it("applies featured, tag and keyword filters to published places only, featured first", async () => {
+  it("applies featured, tag and keyword filters to published places only, ranked after reading", async () => {
     m.attraction.findMany.mockResolvedValue([]);
     m.attraction.count.mockResolvedValue(0);
     const res = await request(app).get("/api/v1/places?featured=true&tag=waterfalls&q=hebbe");
@@ -79,7 +79,7 @@ describe("place filters", () => {
     const args = m.attraction.findMany.mock.calls[0]![0];
     expect(args.where).toMatchObject({ status: "PUBLISHED", featured: true, tags: { has: "waterfalls" } });
     expect(args.where.OR).toHaveLength(3);
-    expect(args.orderBy).toEqual([{ featured: "desc" }, { name: "asc" }]);
+    expect(args.orderBy).toEqual({ name: "asc" });
   });
   it("rejects unknown tags and filter values", async () => {
     expect((await request(app).get("/api/v1/places?tag=gambling")).status).toBe(400);
@@ -96,10 +96,10 @@ describe("place filters", () => {
 });
 
 describe("GET /places/:slug/nearby", () => {
-  const near = (id: string, name: string, lat: number, lng: number) => ({ id, slug: id, name, latitude: lat, longitude: lng });
+  const near = (id: string, name: string, lat: number, lng: number) => ({ id, slug: id, name, latitude: lat, longitude: lng, tags: [] });
 
-  it("returns the nearest places, labelled as straight-line when routing is off", async () => {
-    m.attraction.findFirst.mockResolvedValue({ id: "self", latitude: 13, longitude: 75, destination: { slug: "kodagu" } });
+  it("ranks closer places higher when all else is equal, labelled as straight-line when routing is off", async () => {
+    m.attraction.findFirst.mockResolvedValue({ id: "self", tags: [], latitude: 13, longitude: 75, destination: { slug: "kodagu" } });
     m.attraction.findMany.mockResolvedValue([near("far", "Far", 13.2, 75), near("close", "Close", 13.01, 75), near("mid", "Mid", 13.1, 75), near("away", "Away", 14, 75)]);
     m.listing.findMany.mockResolvedValue([]);
     const res = await request(app).get("/api/v1/places/hill/nearby");

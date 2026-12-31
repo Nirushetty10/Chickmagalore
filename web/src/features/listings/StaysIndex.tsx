@@ -67,7 +67,7 @@ export async function StaysIndex({ searchParams: sp, category = "stays" }: { sea
   if (/^[1-9]\d?$/.test(sp.guests ?? "")) filters.guests = sp.guests!;
   if (cfg.prices.includes(sp.maxPrice ?? "")) filters.maxPrice = sp.maxPrice!;
   if (sp.verified === "true") filters.verified = "true";
-  const sort = ["newest", "name", "price_asc"].includes(sp.sort ?? "") ? sp.sort! : "newest";
+  const sort = ["recommended", "newest", "name", "price_asc"].includes(sp.sort ?? "") ? sp.sort! : "recommended";
 
   const { type, guests, ...rest } = filters;
   const qs = new URLSearchParams({ ...rest, category, page: String(page), sort, ...(type && { subtype: type }), ...(guests && { minGuests: guests }) });
@@ -114,6 +114,7 @@ export async function StaysIndex({ searchParams: sp, category = "stays" }: { sea
             <option value="true">Verified only</option>
           </TextField>
           <TextField {...native} name="sort" label="Sorting" defaultValue={sort}>
+            <option value="recommended">Recommended</option>
             <option value="newest">Newest</option>
             <option value="name">Name</option>
             <option value="price_asc">Price: low to high</option>

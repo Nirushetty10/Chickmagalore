@@ -16,8 +16,8 @@ export function HowItWorks() {
       <Typography id="how-heading" variant="h4" component="h2" sx={{ fontSize: 26, mb: 2 }}>How it works</Typography>
       <Box component="ol" sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "repeat(3, 1fr)" }, p: 0, m: 0, listStyle: "none" }}>
         {STEPS.map(([title, text], i) => (
-          <Box component="li" key={title} sx={{ p: 2.5, bgcolor: "background.paper", borderRadius: 4 }}>
-            <Typography variant="h6" component="h3">{i + 1}. {title}</Typography>
+          <Box component="li" key={title} sx={{ pt: 2, borderTop: "3px dashed", borderColor: "primary.main", position: "relative", "&::before": { content: '""', position: "absolute", top: -10, left: 0, width: 17, height: 17, borderRadius: "50%", bgcolor: "primary.main" } }}>
+            <Typography variant="h6" component="h3">{title}</Typography>
             <Typography color="text.secondary">{text}</Typography>
           </Box>
         ))}
